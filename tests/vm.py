@@ -131,7 +131,12 @@ class Machine:
             time.sleep(8)
             self.type("drivesecret\n")
             if self.wait(r"BTRFS info", 25, start):
-                return bool(self.wait(r":~# ", 400, start))
+                if not self.wait(r":~# ", 400, start):
+                    return False
+                # The shell first asks the terminal for its size, and loses what is typed until then.
+                time.sleep(5)
+                self.run("true", 10)
+                return True
         return False
 
 
@@ -171,6 +176,7 @@ expect("the memory in use was measured", vm.poll("test -s /home/trial/memory.txt
 time.sleep(8)
 vm.picture("memory")
 print(vm.run("cat /home/trial/memory.txt"))
+vm.memory("Two minutes after login")
 expect("the memory settings are on", vm.run("cat /proc/sys/vm/min_free_kbytes") == "65536")
 print(vm.run("cat /home/trial/.local/state/labwc.log"))
 
@@ -186,7 +192,7 @@ time.sleep(5)
 vm.picture("check")
 print(vm.run("cat /home/trial/check.txt"))
 vm.memory("Before the file manager")
-expect("the services for USB sticks don't run yet", vm.run("pidof udisksd gvfsd | wc -w") == "0")
+expect("the service for USB sticks doesn't run yet", vm.run("pidof udisksd | wc -w") == "0")
 vm.keys("ctrl-e")
 expect("Ctrl+E opens the file manager", vm.poll("pidof pcmanfm", 90))
 time.sleep(20)

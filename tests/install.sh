@@ -77,7 +77,10 @@ for pair in "en Noto Sans" "ja Noto Sans CJK JP" "ko Noto Sans CJK KR" "zh-cn No
 	font=$(fc-match "sans-serif:lang=${pair%% *}" family)
 	[ "$font" = "${pair#* }" ] || fail "text in ${pair%% *} uses the font $font."
 done
-echo "Without a language, U+9AA8 uses $(fc-match 'sans-serif:lang=en:charset=9aa8' family)."
+for font in sans-serif monospace; do
+	fc-match "$font:lang=en:charset=9aa8" family | grep 'CJK JP' || fail "$font text without a language is not Japanese."
+done
+fc-match monospace:lang=en family | grep -v CJK || fail "the terminal uses a Japanese font for English."
 old=/home/tester/.var/app/de.schmidhuberj.tubefeeder/data/tubefeeder
 as_tester "mkdir -p $old && echo subscriptions > $old/data.sqlite && ./install.sh dotfiles"
 grep subscriptions /home/tester/.local/share/tubefeeder/data.sqlite || fail "Pipeline's subscriptions were not copied."
