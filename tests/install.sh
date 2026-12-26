@@ -50,9 +50,12 @@ ls /usr/lib/dri/*_drv_video.so || fail "there is no video driver."
 # Without its plugins, asahi-audio starts no speakers or no microphone.
 grep -rhoE '"(https?|urn):[^"]*"' /usr/share/asahi-audio | tr -d '"' | sort -u > /tmp/plugins
 grep triforce /tmp/plugins || fail "asahi-audio doesn't use the microphone plugin any more."
+apk add -q lilv
+lv2ls > /tmp/installed-plugins
 while read -r plugin; do
-	grep -rqF "<$plugin>" /usr/lib/lv2 || fail "the sound plugin $plugin is missing."
+	grep -qxF "$plugin" /tmp/installed-plugins || fail "the sound plugin $plugin is missing."
 done < /tmp/plugins
+apk del -q lilv
 as_tester 'foot --check-config' || fail "foot rejects its settings."
 as_tester 'mpv --no-config --include=config/mpv/mpv.conf --vo=null --frames=1 av://lavfi:color' > /tmp/mpv.log ||
 	{ cat /tmp/mpv.log; fail "mpv rejects its settings."; }
