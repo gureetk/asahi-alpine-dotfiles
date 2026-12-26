@@ -99,10 +99,20 @@ cmd_memory() {
 		END { for (name in used) if (used[name] >= 1024) printf "%6d  %s\n", used[name] / 1024, name }' |
 		sort -rn | head -n 15
 	echo
-	echo "The kernel's own figures, in MB:"
-	awk '/^(AnonPages|Shmem|Slab|SUnreclaim|KernelStack|PageTables):/ { printf "%6d  %s\n", $2 / 1024, $1 }' /proc/meminfo |
-		tr -d :
-	awk '{ printf "%6d  %s\n", $1 / 1024, "vm.min_free_kbytes" }' /proc/sys/vm/min_free_kbytes
+	echo "What the used memory is, in MB:"
+	awk '{ mb[$1] = $2 / 1024 }
+		END {
+			rest = mb["MemTotal:"] - mb["MemFree:"] - mb["Active(file):"] - mb["Inactive(file):"] - mb["KReclaimable:"]
+			split("AnonPages Shmem SUnreclaim PageTables KernelStack", names, " ")
+			split("programs,shared memory and pictures,kernel objects,page tables,kernel stacks", texts, ",")
+			for (i = 1; i <= 5; i++) {
+				value = mb[names[i] ":"]
+				rest -= value
+				printf "%6d  %s (%s)\n", value, texts[i], names[i]
+			}
+			printf "%6d  the rest: drivers and the kernel itself\n", rest
+		}' /proc/meminfo
+	echo "Linux keeps at least $(($(cat /proc/sys/vm/min_free_kbytes) / 1024)) MB free (vm.min_free_kbytes)."
 }
 
 # --- check video --------------------------------------------------------------------------------
@@ -201,6 +211,7 @@ cmd_video() {
 	if dmesg > "$dir/kernel" 2>/dev/null || doas dmesg > "$dir/kernel"; then
 		kernel_errors graphics 'asahi|agx|\.gpu'
 		kernel_errors video 'avd|video-codec'
+		kernel_errors memory 'page allocation'
 	fi
 	[ "$failed" != 0 ] || rm -r "$dir"
 	finish

@@ -131,7 +131,7 @@ class Machine:
             time.sleep(8)
             self.type("drivesecret\n")
             if self.wait(r"BTRFS info", 25, start):
-                return bool(self.wait(r"rescue:~# ", 400, start))
+                return bool(self.wait(r":~# ", 400, start))
         return False
 
 
@@ -146,11 +146,11 @@ if not opened:
     vm.picture("stuck")
     print(vm.log[-6000:])
     sys.exit(1)
+print(vm.run("hostname; cat /etc/hostname; rc-status -a"))
 expect("the trial is the default", vm.run("findmnt -nro FSROOT /") == "/@desktop")
 expect("the login screen is there", vm.poll("pidof tuigreet", 120))
 time.sleep(10)
 vm.picture("login")
-print(vm.run("rc-status -a"))
 
 step("Logging in")
 vm.type("trial\n")
