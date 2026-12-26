@@ -105,8 +105,8 @@ service, so that it shares the session's D-Bus and needs no supervisor processes
 are `elogind`, `polkit`, `greetd`, `iwd`, `bluetooth`, `speakersafetyd`, `nftables` and `earlyoom`.
 **Never remove `speakersafetyd`:** it protects the speakers.
 
-`gvfs` and `udisks2`, for USB sticks and the trash, start when you first open the file manager, and then
-stay. Together they use about 13 MB.
+`gvfs` and `udisks2` are for USB sticks and the trash. A small part of `gvfs`, about 2 MB, runs from the
+start. The rest starts when you first open the file manager, and then stays. That adds about 13 MB.
 
 ## Changing things
 

@@ -134,9 +134,7 @@ class Machine:
                 if not self.wait(r":~# ", 400, start):
                     return False
                 # The shell first asks the terminal for its size, and loses what is typed until then.
-                time.sleep(5)
-                self.run("true", 10)
-                return True
+                return any(self.run("true", 10) == "" for _ in range(20))
         return False
 
 
@@ -234,6 +232,7 @@ step("Going back to the rescue system")
 start = len(vm.log)
 vm.run("reboot", 5)
 expect("the start menu comes back", vm.wait("Desktop trial", 300, start))
+start = len(vm.log)  # The old system's last prompt must not pass for the new one's.
 vm.keys("up", "ret")
 expect("the drive opens again", vm.unlock(start))
 expect("the rescue system starts", vm.run("findmnt -nro FSROOT /") == "/@")
