@@ -57,6 +57,30 @@ done
 as_tester './install.sh dotfiles'
 ! find /home/tester -name '*.bak-*' | grep . || fail "copying the same dotfiles again made backups."
 
+step "Checking Bash, the manual, the fonts and Pipeline's subscriptions"
+grep '^tester:.*:/bin/bash$' /etc/passwd || fail "Bash is not the login shell."
+cat > /tmp/bash-test <<-'END'
+	echo first
+	complete -p doas
+	declare -F _comp_load || declare -F _completion_loader
+	shopt histappend
+	echo "size $HISTSIZE"
+END
+su -l tester -c 'bash -i' < /tmp/bash-test > /tmp/bash-test.log 2>&1 || true
+cat /tmp/bash-test.log
+grep -q '_comp' /tmp/bash-test.log || fail "Bash has no Tab completion."
+grep -q 'size 10000' /tmp/bash-test.log || fail "Bash doesn't use its history settings."
+grep 'echo first' /home/tester/.bash_history || fail "Bash doesn't save the history."
+for page in labwc foot doas apk mpv xarchiver; do man -w $page || fail "there is no manual page for $page."; done
+man labwc | head -n 5
+for lang in en ja ko zh-cn zh-tw; do fc-match "sans-serif:lang=$lang"; done
+[ "$(fc-list :lang=ja | wc -l)" -gt 0 ] || fail "there is no Japanese font."
+old=/home/tester/.var/app/de.schmidhuberj.tubefeeder/data/tubefeeder
+as_tester "mkdir -p $old && echo subscriptions > $old/data.sqlite && ./install.sh dotfiles"
+grep subscriptions /home/tester/.local/share/tubefeeder/data.sqlite || fail "Pipeline's subscriptions were not copied."
+as_tester "echo newer > ~/.local/share/tubefeeder/data.sqlite && ./install.sh dotfiles"
+grep newer /home/tester/.local/share/tubefeeder/data.sqlite || fail "Pipeline's own subscriptions were replaced."
+
 step "Starting earlyoom"
 mkdir -p /run/openrc
 touch /run/openrc/softlevel

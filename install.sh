@@ -20,13 +20,14 @@ PACKAGES="
 	mesa-dri-gallium mesa-egl mesa-gbm mesa-gles xwayland
 	labwc foot fuzzel mako swayidle swaylock wlopm wlr-randr
 	libnotify grim slurp wl-clipboard playerctl
-	font-awesome-free font-awesome-brands font-dejavu font-noto font-noto-emoji
+	font-awesome-free font-awesome-brands font-dejavu font-noto font-noto-emoji font-noto-cjk
 	adwaita-icon-theme hicolor-icon-theme gsettings-desktop-schemas glib
 	iwd openresolv nftables bluez pipewire-spa-bluez
 	pipewire pipewire-pulse pipewire-alsa wireplumber rtkit
 	asahi-audio alsa-ucm-conf-asahi speakersafetyd
 	earlyoom git
-	pcmanfm gvfs udisks2
+	pcmanfm gvfs udisks2 xarchiver zip unzip 7zip tar bzip2 xz zstd
+	bash bash-completion mandoc mandoc-apropos man-pages less
 	mpv yt-dlp yt-dlp-ejs-rt-quickjs avd-fw@testing libva-v4l2_request@testing"
 
 # Skipped with a message when Alpine doesn't have one of them at the moment.
@@ -36,6 +37,10 @@ APPS="librewolf chromium pipeline imv zathura zathura-pdf-mupdf nnn micro"
 BUILD_PACKAGES="cargo rust build-base"
 
 SERVICES="elogind polkit bluetooth speakersafetyd nftables earlyoom local greetd"
+
+# The manual page of every installed program. Installed last, because otherwise the build tools would
+# bring theirs too.
+MANUALS="docs"
 
 # These would change how the Mac starts, which the install guide does as a step of its own.
 BOOT_PACKAGES="m1n1 u-boot-asahi grub grub-efi"
@@ -113,6 +118,7 @@ configure_system() {
 	for g in video audio input netdev rtkit; do
 		! grep -q "^$g:" /etc/group || addgroup "$user" "$g" >/dev/null 2>&1 || true
 	done
+	sed -i "s|^\($user:.*:\)/bin/a\{0,1\}sh\$|\1/bin/bash|" /etc/passwd
 
 	say "Turning on the services"
 	for s in $SERVICES; do
@@ -131,6 +137,8 @@ cmd_system() {
 	as_user labbar || die "labbar could not be built. Everything else is ready, so just run this again."
 	say "Removing the tools that were only needed to build labbar"
 	apk del -q .labbar-build
+	say "Installing the manual pages"
+	apk add $MANUALS
 	! in_trial || return 0
 
 	cat <<-END
@@ -168,6 +176,17 @@ cmd_dotfiles() {
 		put "$here/config/librewolf/librewolf/librewolf.overrides.cfg" "$HOME/.librewolf/librewolf.overrides.cfg"
 	mkdir -p "$HOME/Pictures/Screenshots"
 	color_folders
+	copy_pipeline_data
+}
+
+# Pipeline keeps its subscriptions in one file. A home folder from Fedora has it in the Flatpak's folder.
+copy_pipeline_data() {
+	from=$HOME/.var/app/de.schmidhuberj.tubefeeder/data/tubefeeder
+	to=$HOME/.local/share/tubefeeder
+	[ -e "$from/data.sqlite" ] && [ ! -e "$to/data.sqlite" ] || return 0
+	mkdir -p "$to"
+	cp -r "$from/." "$to/"
+	echo "    copied your Pipeline subscriptions from the Flatpak"
 }
 
 # Apps look for icons in your home folder first, so these copies replace the standard blue folders.
