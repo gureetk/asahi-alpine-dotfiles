@@ -1,0 +1,74 @@
+#!/bin/sh
+# Runs the whole installation in a throwaway Alpine edge container on ARM, then starts the desktop
+# without a screen. Usage: docker run --rm --volume "$PWD:/repo:ro" alpine:edge /repo/tests/install.sh
+#
+# A container has no M1 hardware and no running services, so this can't test those. It finds
+# packages that were renamed or no longer fit together, and settings that a new version rejects.
+
+set -eu
+
+step() { printf '\n######## %s\n' "$*"; }
+fail() { echo "FAILED: $*" >&2; exit 1; }
+
+step "Preparing a system like the one alpine-m1.sh installs"
+mirror=https://dl-cdn.alpinelinux.org/alpine/edge
+printf '%s\n' "$mirror/main" "$mirror/community" "@testing $mirror/testing" > /etc/apk/repositories
+apk add -q -U alpine-base eudev dbus iwd openresolv findmnt doas linux-firmware-none
+echo 'permit nopass :wheel' > /etc/doas.d/20-wheel.conf
+adduser -D tester
+for g in wheel video audio input netdev; do addgroup tester $g; done
+cp -r /repo /home/tester/dotfiles
+chown -R tester:tester /home/tester/dotfiles
+as_tester() { su tester -s /bin/sh -c "cd ~/dotfiles && $1"; }
+
+step "Installing"
+as_tester ./install.sh
+
+step "Checking what was installed"
+for p in m1n1 u-boot-asahi grub cargo rust; do
+	! apk info -qe $p || fail "$p is installed."
+done
+for s in elogind polkit bluetooth speakersafetyd nftables earlyoom local greetd; do
+	[ -e /etc/runlevels/default/$s ] || fail "$s is not turned on."
+done
+apk info -qR swayidle | grep -i logind || fail "swayidle can't lock the screen before sleeping."
+head -n 20 /etc/pam.d/greetd /etc/pam.d/swaylock
+grep -rl pam_elogind /etc/pam.d || fail "logging in doesn't start an elogind session."
+grep 'hook input.*policy drop' /etc/nftables.nft || fail "the firewall lets everything in."
+cat /etc/init.d/earlyoom /etc/conf.d/earlyoom
+# shellcheck disable=SC2013
+for option in $(grep -o -- '--[a-z-]*' /usr/local/bin/labwc-greeter); do
+	tuigreet --help 2>&1 | grep -q -- "$option " || fail "tuigreet has no $option."
+done
+ls /usr/lib/dri/*_drv_video.so
+as_tester 'foot --check-config'
+as_tester './install.sh dotfiles'
+! find /home/tester -name '*.bak-*' | grep . || fail "copying the same dotfiles again made backups."
+
+step "Starting the desktop without a screen"
+mkdir -p /run/dbus /tmp/runtime
+dbus-uuidgen --ensure
+dbus-daemon --system
+chown tester /tmp/runtime
+chmod 700 /tmp/runtime
+cat > /home/tester/session-test.sh <<-'END'
+	sleep 15
+	for p in labbar mako swayidle pipewire wireplumber pipewire-pulse; do
+		if pidof $p >/dev/null; then echo "$p is running"; else echo "MISSING $p"; fi
+	done
+	wlr-randr | grep Scale
+	wpctl status | sed -n '/^Audio/,/Sources/p'
+	~/.config/labwc/scripts/osd.sh volume && echo "volume pop-up shown"
+	~/.config/labwc/scripts/appearance.sh toggle && ~/.config/labwc/scripts/appearance.sh --status
+	labwc --exit
+END
+echo 'sh ~/session-test.sh > ~/session-test.log 2>&1 &' >> /home/tester/.config/labwc/autostart
+as_tester 'XDG_RUNTIME_DIR=/tmp/runtime WLR_BACKENDS=headless WLR_RENDERER=pixman timeout 60 start-labwc' ||
+	{ cat /home/tester/.local/state/labwc.log; fail "labwc did not run."; }
+cat /home/tester/.local/state/labwc.log
+step "Results of the session"
+cat /home/tester/session-test.log
+! grep MISSING /home/tester/session-test.log || fail "a program did not start."
+grep -q '^light$' /home/tester/session-test.log || fail "the dark style could not be switched."
+
+step "Everything passed"

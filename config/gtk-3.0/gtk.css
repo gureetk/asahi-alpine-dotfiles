@@ -1,0 +1,63 @@
+/* ~/.config/gtk-3.0/gtk.css  -  coral accents in GTK 3 windows, such as LibreWolf's file dialogs */
+
+/* For apps that ask the theme for its accent */
+@define-color accent_color #ff7f6b;
+@define-color accent_bg_color #ff7f6b;
+@define-color accent_fg_color #16161e;
+@define-color theme_selected_bg_color #ff7f6b;
+@define-color theme_selected_fg_color #16161e;
+
+selection,
+row:selected,
+.view:selected,
+treeview.view:selected,
+iconview:selected,
+flowboxchild:selected,
+placessidebar row:selected label,
+placessidebar row:selected image {
+	background-color: #ff7f6b;
+	color: #16161e;
+}
+
+button.suggested-action,
+switch:checked,
+check:checked,
+check:indeterminate,
+radio:checked,
+radio:indeterminate,
+scale highlight,
+levelbar block.filled,
+progressbar progress {
+	background-image: none;
+	background-color: #ff7f6b;
+	border-color: #ff7f6b;
+	color: #16161e;
+}
+
+entry:focus,
+button:focus {
+	border-color: #ff7f6b;
+	box-shadow: none;
+	outline-color: #ff7f6b;
+}
+
+*:link,
+button:link > label {
+	color: #ff7f6b;
+}
+
+notebook > header.top > tabs > tab:checked {
+	box-shadow: inset 0 -3px #ff7f6b;
+}
+
+notebook > header.bottom > tabs > tab:checked {
+	box-shadow: inset 0 3px #ff7f6b;
+}
+
+notebook > header.left > tabs > tab:checked {
+	box-shadow: inset -3px 0 #ff7f6b;
+}
+
+notebook > header.right > tabs > tab:checked {
+	box-shadow: inset 3px 0 #ff7f6b;
+}

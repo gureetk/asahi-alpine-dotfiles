@@ -1,0 +1,10 @@
+#!/bin/sh
+# The login screen, started by greetd.
+
+# The text console only has 16 colors, so four of them become the desktop's own: black, magenta,
+# white and gray turn into its background, coral, text and muted text.
+printf '\033]P016161e\033]P5ff7f6b\033]P7e6e6ef\033]P88a8ca0\033[2J'
+
+exec tuigreet --time --remember --asterisks --cmd /usr/local/bin/start-labwc \
+	--power-shutdown 'loginctl poweroff' --power-reboot 'loginctl reboot' \
+	--theme 'container=black;text=gray;time=darkgray;border=magenta;title=magenta;greet=gray;prompt=magenta;input=gray;action=darkgray;button=magenta'

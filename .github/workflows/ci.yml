@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Actions are pinned to a commit, because a tag can be moved to other code later.
+jobs:
+  scripts:
+    name: Check the scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck -s sh install.sh check.sh tests/*.sh config/labwc/autostart config/labwc/shutdown config/labwc/scripts/*.sh system/etc/local.d/memory.start system/usr/local/bin/*
+
+  install:
+    name: Install on Alpine edge (ARM)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker run --rm --volume "$PWD:/repo:ro" alpine:edge /repo/tests/install.sh

@@ -1,0 +1,7 @@
+# Text consoles stay available on 1 to 6: hold fn and press Ctrl+Option+F2.
+[terminal]
+vt = 7
+
+[default_session]
+command = "/usr/local/bin/labwc-greeter"
+user = "greetd"

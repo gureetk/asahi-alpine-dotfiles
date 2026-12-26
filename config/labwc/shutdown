@@ -1,0 +1,3 @@
+# ~/.config/labwc/shutdown  -  runs when labwc ends (a shell script).
+
+~/.config/labwc/scripts/sound.sh stop

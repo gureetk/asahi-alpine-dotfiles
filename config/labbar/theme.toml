@@ -1,0 +1,16 @@
+# ~/.config/labbar/theme.toml  -  the bar and its pop-ups. Restart the bar to see a change.
+#
+# These are labbar's own defaults, written out so that every part of the desktop can be recolored
+# from its settings. Everything else you can set is listed in
+# https://github.com/gureetk/labbar/blob/main/config/theme.toml
+
+[colors]
+bg = "#16161e"
+hover = "#2a2c3a"
+border = "#2a2c3a"
+fg = "#e6e6ef"
+muted = "#8a8ca0"
+accent = "#ff7f6b"
+green = "#9ece6a"
+amber = "#e0af68"
+red = "#f7768e"

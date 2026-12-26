@@ -1,0 +1,10 @@
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+
+[org/gnome/desktop/wm/preferences]
+button-layout=':minimize,maximize,close'
+
+[de/schmidhuberj/tubefeeder]
+player='mpv'
+play-external-default=true
+downloader='yt-dlp'
