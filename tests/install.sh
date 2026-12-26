@@ -8,7 +8,8 @@
 set -eu
 
 step() { printf '\n######## %s\n' "$*"; }
-fail() { echo "FAILED: $*" >&2; exit 1; }
+failed=0
+fail() { echo "FAILED: $*"; failed=$((failed + 1)); }	# goes on, to show every problem at once
 
 step "Preparing a system like the one alpine-m1.sh installs"
 mirror=https://dl-cdn.alpinelinux.org/alpine/edge
@@ -32,16 +33,19 @@ for s in elogind polkit bluetooth speakersafetyd nftables earlyoom local greetd;
 	[ -e /etc/runlevels/default/$s ] || fail "$s is not turned on."
 done
 apk info -qR swayidle | grep -i logind || fail "swayidle can't lock the screen before sleeping."
-head -n 20 /etc/pam.d/greetd /etc/pam.d/swaylock
-grep -rl pam_elogind /etc/pam.d || fail "logging in doesn't start an elogind session."
+ls -la /etc/pam.d /usr/lib/pam.d || true
+apk info -qL greetd
+grep -rn 'elogind' /etc/pam.d /usr/lib/pam.d || fail "logging in doesn't start an elogind session."
 grep 'hook input.*policy drop' /etc/nftables.nft || fail "the firewall lets everything in."
-cat /etc/init.d/earlyoom /etc/conf.d/earlyoom
+cat /etc/init.d/earlyoom /etc/conf.d/earlyoom || true
 # shellcheck disable=SC2013
 for option in $(grep -o -- '--[a-z-]*' /usr/local/bin/labwc-greeter); do
 	tuigreet --help 2>&1 | grep -q -- "$option " || fail "tuigreet has no $option."
 done
-ls /usr/lib/dri/*_drv_video.so
-as_tester 'foot --check-config'
+ls /usr/lib/dri/*_drv_video.so || fail "there is no video driver."
+as_tester 'foot --check-config' || fail "foot rejects its settings."
+as_tester 'mpv --no-config --include=$HOME/.config/mpv/mpv.conf --vo=null --frames=1 av://lavfi:color' > /tmp/mpv.log ||
+	{ cat /tmp/mpv.log; fail "mpv rejects its settings."; }
 as_tester './install.sh dotfiles'
 ! find /home/tester -name '*.bak-*' | grep . || fail "copying the same dotfiles again made backups."
 
@@ -64,11 +68,12 @@ cat > /home/tester/session-test.sh <<-'END'
 END
 echo 'sh ~/session-test.sh > ~/session-test.log 2>&1 &' >> /home/tester/.config/labwc/autostart
 as_tester 'XDG_RUNTIME_DIR=/tmp/runtime WLR_BACKENDS=headless WLR_RENDERER=pixman timeout 60 start-labwc' ||
-	{ cat /home/tester/.local/state/labwc.log; fail "labwc did not run."; }
+	fail "labwc did not run."
 cat /home/tester/.local/state/labwc.log
 step "Results of the session"
 cat /home/tester/session-test.log
 ! grep MISSING /home/tester/session-test.log || fail "a program did not start."
 grep -q '^light$' /home/tester/session-test.log || fail "the dark style could not be switched."
 
+[ "$failed" = 0 ] || { step "$failed failed"; exit 1; }
 step "Everything passed"

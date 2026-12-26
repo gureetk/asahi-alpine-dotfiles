@@ -1,0 +1,109 @@
+# labwc desktop for Alpine Linux on the M1
+
+A traditional desktop (windows, title bars, a top bar, workspaces) for an Apple Silicon Mac running
+Alpine Linux `edge`, built to use as little memory as possible. The target is 300–400 MB in use
+after login, on a Mac with 8 GB.
+
+It is the Alpine version of [asahi-labwc-dotfiles](https://github.com/gureetk/asahi-labwc-dotfiles),
+which stays as it was on Fedora. [labbar](https://github.com/gureetk/labbar) replaces Waybar and the
+settings windows, and its coral (`#ff7f6b`) is the accent everywhere.
+
+## Install
+
+You need the encrypted Alpine that `alpine-m1.sh internal` installs, started from the internal disk
+and connected to Wi-Fi. Log in as your own user, then:
+
+```sh
+doas apk add git
+git clone https://github.com/gureetk/asahi-alpine-dotfiles.git
+cd asahi-alpine-dotfiles
+./install.sh
+```
+
+It asks for your password once, and stops before changing anything if a package is missing. Building
+labbar takes a few minutes. Then restart with `doas reboot`, log in, open a terminal with Ctrl+Enter
+and run `./install.sh check` in the same folder. It tests the graphics, sound, video and services.
+
+| Command | What it does |
+| :--- | :--- |
+| `./install.sh` | Everything: programs, system settings, dotfiles and labbar |
+| `./install.sh dotfiles` | Copies the dotfiles again |
+| `./install.sh labbar` | Builds the newest labbar. Needs `doas apk add --virtual .labbar-build cargo rust build-base` first, and `doas apk del .labbar-build` afterwards |
+| `./install.sh check` | Tests the finished desktop. Changes nothing |
+
+**To update,** run `git pull` and `./install.sh`. A file you changed is kept beside the new one, as
+`<name>.bak-<date>`. Your sleep timers, display scale and dark style are never replaced.
+
+The script never installs `m1n1`, `u-boot-asahi` or GRUB, because those change how the Mac starts.
+
+## Using it
+
+**Command and Control are swapped.** Cmd+C and Cmd+V copy and paste, and Control is for the desktop.
+Press **Ctrl+?** for a list of every shortcut. The first ones to know:
+
+| Keys | Action |
+| :--- | :--- |
+| Ctrl+Space or Ctrl+D | App launcher |
+| Ctrl+Enter | Terminal |
+| Ctrl+Shift+Q | Close window |
+| Ctrl+1 … 4 | Go to a workspace |
+| Ctrl+Shift+S | Screenshot of an area |
+| Ctrl+Cmd+Q | Lock |
+| Ctrl+Shift+E | Power menu |
+
+- **Bar:** Wi-Fi, Bluetooth, sound, clipboard history, brightness, battery, calendar and power are in
+  [labbar](https://github.com/gureetk/labbar#readme).
+- **Right-click the desktop** for display scale, dark style, and power and sleep settings.
+- **Lid and power button:** both lock the screen and put the Mac to sleep.
+- **YouTube:** Pipeline plays videos in `mpv`, which decodes them on the M1's video chip. To check,
+  run `mpv -v 'VIDEO-URL' 2>&1 | grep -i 'hardware decoding'`. It should say `vaapi`.
+
+## What runs in the background
+
+| Program | For |
+| :--- | :--- |
+| `labwc` | Windows, title bars and menus |
+| `labbar` | Bar, control center and clipboard |
+| `mako` | Notifications, and the volume and brightness pop-ups |
+| `swayidle`, started by `idle.sh` | Screen off, lock and sleep timers |
+| `pipewire`, `wireplumber`, `pipewire-pulse` | Sound |
+
+They all start in `~/.config/labwc/autostart`. PipeWire starts there and not as an OpenRC user
+service, so that it shares the session's D-Bus and needs no supervisor processes. The system services
+are `elogind`, `polkit`, `greetd`, `iwd`, `bluetooth`, `speakersafetyd`, `nftables` and `earlyoom`.
+**Never remove `speakersafetyd`:** it protects the speakers.
+
+## Changing things
+
+| To change | Edit |
+| :--- | :--- |
+| Shortcuts, mouse, touchpad, workspaces | `~/.config/labwc/rc.xml` |
+| Window and menu colors | `~/.config/labwc/themerc-override` |
+| Bar colors | `~/.config/labbar/theme.toml` |
+| Launcher, notifications, lock screen, terminal | `~/.config/{fuzzel/fuzzel.ini,mako/config,swaylock/config,foot/foot.ini}` |
+| Accents in apps | `~/.config/gtk-3.0/gtk.css` and `~/.config/gtk-4.0/gtk.css` |
+| Login screen | `/usr/local/bin/labwc-greeter` |
+| Command and Control swap | `~/.config/labwc/environment` |
+| Memory settings | `/etc/local.d/memory.start` and `/etc/conf.d/earlyoom` |
+
+For another accent, replace `ff7f6b` in all of these. Ctrl+Shift+C reloads labwc's own files. The
+rest is read at the next login.
+
+## If something goes wrong
+
+- **No login screen:** hold fn and press Ctrl+Option+F2, log in, and run
+  `doas rc-update del greetd default && doas reboot`.
+- **The desktop closes again right after login:** the reason is in `~/.local/state/labwc.log`.
+- **A package change broke it:** `doas m1-rollback list` shows the snapshots, and
+  `doas m1-rollback restore NAME` goes back to one. Your home folder is not part of them.
+- **Something else:** `./install.sh check` says which part fails.
+
+## Layout
+
+```
+install.sh    the installer
+check.sh      the tests behind "./install.sh check"
+config/       copied to ~/.config
+system/       copied to /
+tests/        installs everything in an Alpine container, on every push
+```
