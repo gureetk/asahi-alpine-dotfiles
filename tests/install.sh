@@ -50,6 +50,10 @@ ls /usr/lib/dri/*_drv_video.so || fail "there is no video driver."
 as_tester 'foot --check-config' || fail "foot rejects its settings."
 as_tester 'mpv --no-config --include=config/mpv/mpv.conf --vo=null --frames=1 av://lavfi:color' > /tmp/mpv.log ||
 	{ cat /tmp/mpv.log; fail "mpv rejects its settings."; }
+# shellcheck disable=SC2013
+for app in $(sed -n 's/.*=\(.*\.desktop\)$/\1/p' /repo/config/mimeapps.list | sort -u); do
+	[ -e "/usr/share/applications/$app" ] || fail "mimeapps.list names $app, which isn't installed."
+done
 as_tester './install.sh dotfiles'
 ! find /home/tester -name '*.bak-*' | grep . || fail "copying the same dotfiles again made backups."
 

@@ -38,7 +38,7 @@ class Machine:
             "-bios", "/usr/share/qemu-efi-aarch64/QEMU_EFI.fd",
             "-drive", f"file={drive},format=raw,if=virtio,cache=unsafe",
             "-device", "virtio-gpu-pci", "-device", "qemu-xhci", "-device", "usb-kbd", "-device", "usb-tablet",
-            "-nic", "user,model=virtio-net-pci",
+            "-nic", "none",
             "-monitor", f"unix:{sockets[0]},server=on,wait=off",
             "-serial", f"unix:{sockets[1]},server=on,wait=off",
         ])
@@ -165,6 +165,16 @@ vm.picture("playing")
 vm.poll("grep -E '[0-9] failed|Everything' /home/trial/video.txt", 900)
 print(vm.run("cat /home/trial/video.txt"))
 print(vm.run("ls /home/trial/.cache/check-video; tail -n 25 /home/trial/.cache/check-video/pattern.log"))
+
+vm.keys("ctrl-e")
+expect("Ctrl+E opens the file manager", vm.poll("pidof pcmanfm", 90))
+time.sleep(20)
+vm.picture("files")
+print(vm.run("grep -E '^(Pss|Private)' /proc/$(pidof pcmanfm)/smaps_rollup"))
+print(vm.run("sh /root/asahi-alpine-dotfiles/check.sh memory"))
+vm.keys("ctrl-shift-q")
+time.sleep(8)
+expect("the file manager stops when its window closes", vm.run("pidof pcmanfm | wc -w") == "0")
 
 step("Going back to the rescue system")
 start = len(vm.log)

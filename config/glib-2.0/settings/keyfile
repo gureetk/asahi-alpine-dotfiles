@@ -1,5 +1,6 @@
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
+font-name='sans 11'
 
 [org/gnome/desktop/wm/preferences]
 button-layout=':minimize,maximize,close'

@@ -27,7 +27,7 @@ itself. Two minutes after login, a message shows the memory in use.
 
 "Alpine Linux" in the same menu is still the rescue system. To remove the trial, start that and run
 `./try-on-usb.sh clean`. The trial has no swap, so it doesn't show how the Mac behaves when memory
-runs out.
+runs out. Don't run `apk upgrade` in it, because its kernel has to stay the same as the drive's.
 
 ## Install
 
@@ -55,7 +55,8 @@ and run `./install.sh check` in the same folder. It tests the graphics, sound, v
 | `./install.sh check video` | Tests the graphics and video chips with real videos, in two or three minutes |
 
 **To update,** run `git pull` and `./install.sh`. A file you changed is kept beside the new one, as
-`<name>.bak-<date>`. Your sleep timers, display scale and dark style are never replaced.
+`<name>.bak-<date>`. Your sleep timers, display scale, dark style, and file
+manager settings are never replaced.
 
 The script never installs `m1n1`, `u-boot-asahi` or GRUB, because those change how the Mac starts.
 
@@ -68,6 +69,7 @@ Press **Ctrl+?** for a list of every shortcut. The first ones to know:
 | :--- | :--- |
 | Ctrl+Space or Ctrl+D | App launcher |
 | Ctrl+Enter | Terminal |
+| Ctrl+E | Files |
 | Ctrl+Shift+Q | Close window |
 | Ctrl+1 … 4 | Go to a workspace |
 | Ctrl+Shift+S | Screenshot of an area |
@@ -77,6 +79,9 @@ Press **Ctrl+?** for a list of every shortcut. The first ones to know:
 - **Bar:** Wi-Fi, Bluetooth, sound, clipboard history, brightness, battery, calendar and power are in
   [labbar](https://github.com/gureetk/labbar#readme).
 - **Right-click the desktop** for display scale, dark style, and power and sleep settings.
+- **Files:** Ctrl+E opens PCManFM, which only uses memory while its window is open. Deleted files go to
+  Trash in its sidebar, and Shift+Delete deletes for good. USB sticks don't appear in it, because that
+  needs more background services (`gvfs` and `udisks2`).
 - **Lid and power button:** both lock the screen and put the Mac to sleep.
 - **YouTube:** Pipeline plays videos in `mpv`, which decodes them on the M1's video chip. To check,
   run `mpv -v 'VIDEO-URL' 2>&1 | grep -i 'hardware decoding'`. It should say `vaapi`.
@@ -104,6 +109,7 @@ are `elogind`, `polkit`, `greetd`, `iwd`, `bluetooth`, `speakersafetyd`, `nftabl
 | Window and menu colors | `~/.config/labwc/themerc-override` |
 | Bar colors | `~/.config/labbar/theme.toml` |
 | Launcher, notifications, lock screen, terminal | `~/.config/{fuzzel/fuzzel.ini,mako/config,swaylock/config,foot/foot.ini}` |
+| Which app opens which file | `~/.config/mimeapps.list` |
 | Accents in apps | `~/.config/gtk-3.0/gtk.css` and `~/.config/gtk-4.0/gtk.css` |
 | Login screen | `/usr/local/bin/labwc-greeter` |
 | Command and Control swap | `~/.config/labwc/environment` |

@@ -26,6 +26,7 @@ PACKAGES="
 	pipewire pipewire-pulse pipewire-alsa wireplumber rtkit
 	asahi-audio alsa-ucm-conf-asahi speakersafetyd
 	earlyoom git
+	pcmanfm
 	mpv yt-dlp yt-dlp-ejs-rt-quickjs avd-fw@testing libva-v4l2_request@testing"
 
 # Skipped with a message when Alpine doesn't have one of them at the moment.
@@ -40,6 +41,7 @@ SERVICES="elogind polkit bluetooth speakersafetyd nftables earlyoom local greetd
 BOOT_PACKAGES="m1n1 u-boot-asahi grub grub-efi"
 
 here=$(cd "$(dirname "$0")" && pwd)
+ICONS=${ICONS:-/usr/share/icons/Adwaita}
 stamp=$(date +%Y%m%d-%H%M%S)
 
 say() { printf '\n==> %s\n' "$*"; }
@@ -157,7 +159,7 @@ cmd_dotfiles() {
 	(cd "$here/config" && find . -type f) | sed 's|^\./||' | while read -r f; do
 		case "$f" in
 		# The desktop changes these itself, so your choices win.
-		glib-2.0/settings/keyfile | gtk-3.0/settings.ini) [ ! -e "$config/$f" ] || continue ;;
+		glib-2.0/settings/keyfile | gtk-3.0/settings.ini | libfm/* | pcmanfm/* | mimeapps.list) [ ! -e "$config/$f" ] || continue ;;
 		esac
 		put "$here/config/$f" "$config/$f"
 	done
@@ -165,6 +167,24 @@ cmd_dotfiles() {
 	[ ! -d "$HOME/.librewolf" ] ||
 		put "$here/config/librewolf/librewolf/librewolf.overrides.cfg" "$HOME/.librewolf/librewolf.overrides.cfg"
 	mkdir -p "$HOME/Pictures/Screenshots"
+	color_folders
+	# The file manager's own trash view needs more background services, so this is a plain bookmark.
+	mkdir -p "$HOME/.local/share/Trash/files"
+	[ -e "$config/gtk-3.0/bookmarks" ] ||
+		echo "file://$HOME/.local/share/Trash/files Trash" > "$config/gtk-3.0/bookmarks"
+}
+
+# Apps look for icons in your home folder first, so these copies replace the standard blue folders.
+color_folders() {
+	icons=$HOME/.local/share/icons
+	mkdir -p "$icons/Adwaita/scalable/places" "$icons/hicolor/scalable/apps" "$icons/hicolor/scalable/actions"
+	for f in "$ICONS"/scalable/places/*.svg; do
+		sed 's/#438de6/#e0604e/g; s/#62a0ea/#ff7f6b/g; s/#a4caee/#ffb3a6/g; s/#afd4ff/#ffc9c0/g; s/#c0d5ea/#ffd6cf/g' \
+			"$f" > "$icons/Adwaita/scalable/places/${f##*/}"
+	done
+	cp "$icons/Adwaita/scalable/places/folder.svg" "$icons/hicolor/scalable/apps/system-file-manager.svg"
+	# The file manager's button for a new tab has no icon of its own in the standard set.
+	sed 's/#2e3436/#9a9996/g' "$ICONS/symbolic/actions/tab-new-symbolic.svg" > "$icons/hicolor/scalable/actions/tab-new.svg"
 }
 
 cmd_labbar() {
