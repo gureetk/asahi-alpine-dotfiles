@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the whole installation in a throwaway Alpine edge container on ARM, then starts the desktop
-# without a screen. Usage: docker run --rm --volume "$PWD:/repo:ro" alpine:edge /repo/tests/install.sh
+# without a screen. .github/workflows/ci.yml has the docker command.
 #
 # A container has no M1 hardware and no running services, so this can't test those. It finds
 # packages that were renamed or no longer fit together, and settings that a new version rejects.
@@ -33,21 +33,30 @@ for s in elogind polkit bluetooth speakersafetyd nftables earlyoom local greetd;
 	[ -e /etc/runlevels/default/$s ] || fail "$s is not turned on."
 done
 apk info -qR swayidle | grep -i logind || fail "swayidle can't lock the screen before sleeping."
-ls -la /etc/pam.d /usr/lib/pam.d || true
-apk info -qL greetd
-grep -rn 'elogind' /etc/pam.d /usr/lib/pam.d || fail "logging in doesn't start an elogind session."
+grep base-session /usr/lib/pam.d/greetd || fail "greetd doesn't start a session."
+grep pam_elogind /usr/lib/pam.d/base-session || fail "logging in doesn't start an elogind session."
 grep 'hook input.*policy drop' /etc/nftables.nft || fail "the firewall lets everything in."
-cat /etc/init.d/earlyoom /etc/conf.d/earlyoom || true
+# It needs a terminal even to print its help.
+python3 -c 'import pty; pty.spawn(["tuigreet", "--help"])' > /tmp/tuigreet.txt
 # shellcheck disable=SC2013
 for option in $(grep -o -- '--[a-z-]*' /usr/local/bin/labwc-greeter); do
-	tuigreet --help 2>&1 | grep -q -- "$option " || fail "tuigreet has no $option."
+	grep -q -- "$option " /tmp/tuigreet.txt || fail "tuigreet has no $option."
 done
 ls /usr/lib/dri/*_drv_video.so || fail "there is no video driver."
 as_tester 'foot --check-config' || fail "foot rejects its settings."
-as_tester 'mpv --no-config --include=$HOME/.config/mpv/mpv.conf --vo=null --frames=1 av://lavfi:color' > /tmp/mpv.log ||
+as_tester 'mpv --no-config --include=config/mpv/mpv.conf --vo=null --frames=1 av://lavfi:color' > /tmp/mpv.log ||
 	{ cat /tmp/mpv.log; fail "mpv rejects its settings."; }
 as_tester './install.sh dotfiles'
 ! find /home/tester -name '*.bak-*' | grep . || fail "copying the same dotfiles again made backups."
+
+step "Starting earlyoom"
+mkdir -p /run/openrc
+touch /run/openrc/softlevel
+rc-service earlyoom start
+sleep 1
+tr '\0' ' ' < "/proc/$(pidof earlyoom)/cmdline" | grep -F -- '-m 5 -s 50 --avoid ^(labwc|' ||
+	fail "earlyoom doesn't use its settings."
+as_tester 'rc-service earlyoom status' || fail "check.sh can't see if a service is started."
 
 step "Starting the desktop without a screen"
 mkdir -p /run/dbus /tmp/runtime

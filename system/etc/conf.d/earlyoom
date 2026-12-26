@@ -1,0 +1,5 @@
+# Closes the program that uses the most memory when both memory and swap run low.
+# With 12 GB of swap, waiting for the usual 10% of free swap would be far too late.
+mem_min_percent=5
+swap_min_percent=50
+avoid_cmds='^(labwc|labbar|pipewire|wireplumber|speakersafetyd|greetd)$'
