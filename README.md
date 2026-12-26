@@ -29,6 +29,10 @@ itself. Two minutes after login, a message shows the memory in use.
 `./try-on-usb.sh clean`. The trial has no swap, so it doesn't show how the Mac behaves when memory
 runs out. Don't run `apk upgrade` in it, because its kernel has to stay the same as the drive's.
 
+Don't let the Mac sleep in the trial: keep the lid open and the charger connected. Linux loses USB
+drives when an M1 Mac sleeps ([a known problem](https://lr.eu.psf.lt/r/AsahiLinux/comments/1dvuvpu/linux_not_reading_external_ssd_after_suspend)),
+and then programs stop starting until you restart. A system on the internal disk doesn't have this.
+
 ## Install
 
 You need the encrypted Alpine that `alpine-m1.sh internal` installs, started from the internal disk
@@ -48,13 +52,14 @@ and run `./install.sh check` in the same folder. It tests the graphics, sound, v
 | Command | What it does |
 | :--- | :--- |
 | `./install.sh` | Everything: programs, system settings, dotfiles and labbar |
+| `./install.sh update` | The same without building labbar, which is much faster |
 | `./install.sh dotfiles` | Copies the dotfiles again |
 | `./install.sh labbar` | Builds the newest labbar. Needs `doas apk add --virtual .labbar-build cargo rust build-base` first, and `doas apk del .labbar-build` afterwards |
 | `./install.sh check` | Tests the finished desktop. Changes no settings |
 | `./install.sh check memory` | Shows the memory in use and the biggest programs. Works on any Linux, to compare |
-| `./install.sh check video` | Tests the graphics and video chips with real videos, in two or three minutes |
+| `./install.sh check video` | Tests the graphics and video chips with real videos, in three or four minutes |
 
-**To update,** run `git pull` and `./install.sh`. A file you changed is kept beside the new one, as
+**To update,** run `git pull` and `./install.sh update`, then restart. A file you changed is kept beside the new one, as
 `<name>.bak-<date>`. Your sleep timers, display scale, dark style, and file
 manager settings are never replaced.
 
@@ -89,6 +94,12 @@ Press **Ctrl+?** for a list of every shortcut. The first ones to know:
 - **Lid and power button:** both lock the screen and put the Mac to sleep.
 - **YouTube:** Pipeline plays videos in `mpv`, which decodes them on the M1's video chip. To check,
   run `mpv -v 'VIDEO-URL' 2>&1 | grep -i 'hardware decoding'`. It should say `vaapi`.
+- **Video on the processor:** `mpv` says so on screen when a video doesn't play on the video chip.
+  That is normal for AV1, which the M1's chip can't play.
+- **H.264 and HEVC:** Alpine leaves these out of the video chip's firmware because of their patents.
+  `/etc/apk/commit_hooks.d/50-video-formats` turns them on, also after an update. To go back to
+  Alpine's own firmware, remove it and restart:
+  `doas rm /etc/apk/commit_hooks.d/50-video-formats /lib/firmware/updates/apple/avd-fw-v2-t0.bin`
 
 ## What runs in the background
 

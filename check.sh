@@ -3,7 +3,7 @@
 #
 #   ./install.sh check          the programs, services, sound and settings
 #   ./install.sh check memory   how much memory is in use, and by which programs
-#   ./install.sh check video    the graphics and video chips, in two or three minutes
+#   ./install.sh check video    the graphics and video chips, in three or four minutes
 #
 # It changes no settings. "check memory" works on any Linux, so you can compare.
 
@@ -33,6 +33,19 @@ check_renderer() {	# who, and what it says it draws with
 	case "$2" in
 	*Apple*) ok "$1 uses the graphics chip ($2)" ;;
 	*) bad "$1 does not use the graphics chip (${2:-it did not say what it uses})" ;;
+	esac
+}
+
+# Records three seconds and throws them away. Even a quiet room is louder than complete silence.
+check_microphone() {
+	volume=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null) || { bad "There is no microphone"; return; }
+	case "$volume" in *MUTED*) note "The microphone is muted, so it was not tested"; return ;; esac
+	loudest=$(ffmpeg -nostdin -f pulse -i default -t 3 -af volumedetect -f null - 2>&1 |
+		sed -n 's/.*max_volume: \(.*\) dB$/\1/p')
+	case "$loudest" in
+	"") bad "The microphone could not record" ;;
+	-9[0-9]*) bad "The microphone only records silence" ;;
+	*) ok "The microphone works (the loudest sound was $loudest dB)" ;;
 	esac
 }
 
@@ -70,6 +83,7 @@ cmd_check() {
 	for p in pipewire wireplumber pipewire-pulse; do check "$p is running" running "$p"; done
 	check "Sound has priority over other programs" running rtkit-daemon
 	check "There is a sound output" wpctl get-volume @DEFAULT_AUDIO_SINK@
+	check_microphone
 
 	echo "Video"
 	check_driver
@@ -127,18 +141,45 @@ frames() { grep -v '^#' | cut -d, -f6; }	# keeps only the checksum of each pictu
 
 # Decodes a clip on the video chip and on the processor, and compares every picture. hwdownload only
 # takes pictures from the video chip, so this can't quietly use the processor.
+#
+# It leaves out the end of the clip, because ffmpeg closes the driver while it still copies the last
+# pictures, and libva-v4l2_request 1.3 then crashes. Players don't copy pictures this way.
 test_decoder() {	# name, file, then the encoder's options
 	name=$1 file=$2; shift 2
 	echo "        Testing $name ..."
 	make_clip "$file" "$@" || { note "$name: the test video could not be made."; return; }
-	timeout 90 ffmpeg -nostdin -v verbose -hwaccel vaapi -hwaccel_device "$render" -hwaccel_output_format vaapi \
-		-i "$dir/$file" -vf hwdownload,format=nv12 -f framemd5 - 2> "$dir/$file.log" | frames > "$dir/chip"
-	ffmpeg -nostdin -v error -i "$dir/$file" -vf format=nv12 -f framemd5 - | frames > "$dir/processor"
+	# The outer brackets hide the shell's own message about a crash.
+	(timeout 90 ffmpeg -nostdin -v verbose -hwaccel vaapi -hwaccel_device "$render" -hwaccel_output_format vaapi \
+		-i "$dir/$file" -vf hwdownload,format=nv12 -frames:v 460 -f framemd5 - 2> "$dir/$file.log" |
+		frames > "$dir/chip") 2>/dev/null
+	ffmpeg -nostdin -v error -i "$dir/$file" -vf format=nv12 -frames:v 460 -f framemd5 - | frames > "$dir/processor"
 	total=$(wc -l < "$dir/processor")
 	wrong=$(paste "$dir/chip" "$dir/processor" | awk '$1 != $2 { n++ } END { print n + 0 }')
-	if [ ! -s "$dir/chip" ]; then bad "$name: the video chip did not decode it. The reason is in $dir/$file.log"
-	elif [ "$wrong" = 0 ]; then ok "$name: the video chip decoded all $total pictures correctly"
-	else bad "$name: the video chip got $wrong of $total pictures wrong"; fi
+	if [ "$wrong" = 0 ]; then
+		ok "$name: the video chip decoded all $total pictures correctly"
+		formats="$formats $name:$file"
+	elif [ -s "$dir/chip" ]; then
+		bad "$name: the video chip got $wrong of $total pictures wrong"
+	elif ! grep -q 'No support for codec' "$dir/$file.log"; then
+		bad "$name: the video chip did not decode it. The reason is in $dir/$file.log"
+	elif [ -e /lib/firmware/updates/apple/avd-fw-v2-t0.bin ]; then
+		bad "$name: the video chip does not offer it. If you just installed this, restart first"
+	else
+		note "$name is turned off on the video chip (/etc/apk/commit_hooks.d/50-video-formats turns it on)"
+	fi
+}
+
+# A video that sometimes doesn't start on the video chip would not show up in a single try.
+test_starts() {
+	echo "        Starting a short video 10 times ..."
+	good=0
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		timeout 20 mpv --no-input-terminal --length=1 --log-file="$dir/start-$i.log" "$dir/vp9.webm" >/dev/null 2>&1
+		! grep -q 'Using hardware decoding' "$dir/start-$i.log" ||
+			grep -q 'Error while decoding' "$dir/start-$i.log" || { good=$((good + 1)); rm "$dir/start-$i.log"; }
+	done
+	if [ "$good" = 10 ]; then ok "A VP9 video started on the video chip 10 of 10 times"
+	else bad "A VP9 video started on the video chip only $good of 10 times. The reasons are in $dir/start-*.log"; fi
 }
 
 # The M1's screen and its graphics chip are separate devices. Only the chip has a render node.
@@ -172,6 +213,7 @@ cmd_video() {
 	dir=${XDG_CACHE_HOME:-$HOME/.cache}/check-video
 	mkdir -p "$dir"
 	render=$(find_render_node)
+	formats=
 
 	echo "Video chip"
 	check_driver
@@ -192,6 +234,11 @@ cmd_video() {
 	play "The test pattern" pattern.log 60 "$dir/vp9.webm" ||
 		bad "The player stopped early. The reason is in $dir/pattern.log"
 	check_renderer mpv "$(sed -n "s/.*GL_RENDERER='\(.*\)'.*/\1/p" "$dir/pattern.log" | head -n 1)"
+	for format in $formats; do
+		[ "${format%:*}" = VP9 ] && continue	# the test pattern
+		play "${format%:*}" "${format%:*}.log" 60 --length=3 "$dir/${format#*:}" || bad "The player stopped early at ${format%:*}"
+	done
+	case "$formats" in *VP9*) test_starts ;; esac
 	echo "        20 seconds of a YouTube video, with sound ..."
 	play "YouTube" youtube.log 90 --start=60 --length=20 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' ||
 		note "The YouTube video did not load. That says nothing about the video chip."

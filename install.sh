@@ -2,7 +2,8 @@
 # Sets up the labwc desktop on the encrypted Alpine Linux that alpine-m1.sh installed.
 #
 #   ./install.sh            everything: programs, system settings, dotfiles and labbar
-#   ./install.sh dotfiles   only copy the dotfiles again, for example after "git pull"
+#   ./install.sh update     after "git pull": the same, but keeps the labbar that you have
+#   ./install.sh dotfiles   only copy the dotfiles again
 #   ./install.sh labbar     only build and install the newest labbar
 #   ./install.sh check      in the finished desktop: test that everything works
 #                           ("check memory" and "check video" show more about those two)
@@ -24,7 +25,7 @@ PACKAGES="
 	adwaita-icon-theme hicolor-icon-theme gsettings-desktop-schemas glib
 	iwd openresolv nftables bluez pipewire-spa-bluez
 	pipewire pipewire-pulse pipewire-alsa wireplumber rtkit
-	asahi-audio alsa-ucm-conf-asahi speakersafetyd
+	asahi-audio triforce alsa-ucm-conf-asahi speakersafetyd
 	earlyoom git
 	pcmanfm gvfs udisks2 xarchiver zip unzip 7zip tar bzip2 xz zstd
 	bash bash-completion mandoc mandoc-apropos man-pages less
@@ -86,13 +87,13 @@ $plan"
 		! echo "$plan" | grep -q "Installing $p (" ||
 			die "this would install $p, which changes how the Mac starts. Nothing was changed."
 	done
+	# The trial starts the rescue system's kernel, so its own must stay the same.
+	! in_trial || ! echo "$plan" | grep -qE '(Installing|Upgrading|Replacing) linux-(asahi|lts) ' ||
+		die "this would replace the kernel, which the trial can't do. Nothing was changed."
 
 	say "Installing $(echo "$plan" | grep -c 'Installing') packages"
 	# shellcheck disable=SC2086
 	apk add $wanted
-	# A group of its own, so that it can be removed again without touching anything else.
-	# shellcheck disable=SC2086
-	apk add --virtual .labbar-build $BUILD_PACKAGES
 }
 
 # Copies one file. Keeps a copy of a file that was there before and differs.
@@ -110,6 +111,7 @@ put() {	# from to
 configure_system() {
 	say "Copying the system settings"
 	(cd "$here/system" && find . -type f) | sed 's|^\./||' | while read -r f; do put "$here/system/$f" "/$f"; done
+	/etc/apk/commit_hooks.d/50-video-formats
 
 	# Where the login screen remembers your name
 	mkdir -p /var/cache/tuigreet
@@ -134,6 +136,14 @@ cmd_system() {
 	install_packages
 	configure_system
 	as_user dotfiles
+	if [ "${1:-}" = update ]; then
+		say "Everything is up to date. Restart to use all of it: doas reboot"
+		return
+	fi
+	say "Installing the tools to build labbar"
+	# A group of its own, so that it can be removed again without touching anything else.
+	# shellcheck disable=SC2086
+	apk add --virtual .labbar-build $BUILD_PACKAGES
 	as_user labbar || die "labbar could not be built. Everything else is ready, so just run this again."
 	say "Removing the tools that were only needed to build labbar"
 	apk del -q .labbar-build
@@ -221,13 +231,13 @@ Then run this again. Afterwards, doas apk del .labbar-build removes it."
 }
 
 case "${1:-}" in
-"")
+"" | update)
 	[ "$(id -u)" != 0 ] || die "run this as your own user, without doas."
-	exec doas "$here/install.sh" system ;;
-system) cmd_system ;;
+	exec doas "$here/install.sh" system "$@" ;;
+system) cmd_system "${2:-}" ;;
 dotfiles | labbar)
 	[ "$(id -u)" != 0 ] || die "run this as your own user, without doas."
 	"cmd_$1" ;;
 check) shift; exec "$here/check.sh" "$@" ;;
-*) sed -n '4,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
+*) sed -n '4,9s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

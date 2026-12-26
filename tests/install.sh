@@ -47,6 +47,12 @@ echo tester:secret | chpasswd 2>/dev/null
 printf 'secret\0' | as_tester 'unix_chkpwd tester nullok' || fail "the lock screen can't check a password."
 ! printf 'wrong\0' | as_tester 'unix_chkpwd tester nullok' || fail "the lock screen takes a wrong password."
 ls /usr/lib/dri/*_drv_video.so || fail "there is no video driver."
+# Without its plugins, asahi-audio starts no speakers or no microphone.
+grep -rhoE '"(https?|urn):[^"]*"' /usr/share/asahi-audio | tr -d '"' | sort -u > /tmp/plugins
+grep triforce /tmp/plugins || fail "asahi-audio doesn't use the microphone plugin any more."
+while read -r plugin; do
+	grep -rqF "<$plugin>" /usr/lib/lv2 || fail "the sound plugin $plugin is missing."
+done < /tmp/plugins
 as_tester 'foot --check-config' || fail "foot rejects its settings."
 as_tester 'mpv --no-config --include=config/mpv/mpv.conf --vo=null --frames=1 av://lavfi:color' > /tmp/mpv.log ||
 	{ cat /tmp/mpv.log; fail "mpv rejects its settings."; }
@@ -54,7 +60,20 @@ as_tester 'mpv --no-config --include=config/mpv/mpv.conf --vo=null --frames=1 av
 for app in $(sed -n 's/.*=\(.*\.desktop\)$/\1/p' /repo/config/mimeapps.list | sort -u); do
 	[ -e "/usr/share/applications/$app" ] || fail "mimeapps.list names $app, which isn't installed."
 done
-as_tester './install.sh dotfiles'
+firmware=/lib/firmware/apple/avd-fw-v2-t0.bin
+changed=/lib/firmware/updates/apple/avd-fw-v2-t0.bin
+cmp -l $firmware $changed | grep -E '^ *1029 +14 +17$' || fail "H.264 and HEVC are not turned on."
+rm $changed
+apk add -q tree
+[ -e $changed ] || fail "apk doesn't turn H.264 and HEVC on again after a change."
+apk del -q tree
+as_tester 'ffmpeg -v error -f lavfi -i testsrc2=duration=1 -c:v libx264 /tmp/clip.mp4'
+as_tester 'mpv --vo=null --ao=null /tmp/clip.mp4' | tee /tmp/mpv.log | grep 'H264 video: playing on the processor' ||
+	{ cat /tmp/mpv.log; fail "mpv doesn't say that it plays on the processor."; }
+ffmpeg -v quiet -devices | grep pulse || fail "check.sh can't record with ffmpeg."
+as_tester './install.sh update'
+[ -x /home/tester/.local/bin/labbar ] || fail "the update removed labbar."
+! apk info -qe cargo || fail "the update installed cargo."
 ! find /home/tester -name '*.bak-*' | grep . || fail "copying the same dotfiles again made backups."
 
 step "Checking Bash, the manual, the fonts and Pipeline's subscriptions"
