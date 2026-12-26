@@ -42,6 +42,10 @@ python3 -c 'import pty; pty.spawn(["tuigreet", "--help"])' > /tmp/tuigreet.txt
 for option in $(grep -o -- '--[a-z-]*' /usr/local/bin/labwc-greeter); do
 	grep -q -- "$option " /tmp/tuigreet.txt || fail "tuigreet has no $option."
 done
+[ -e /usr/share/icons/Adwaita/cursors/default ] || fail "the mouse pointer theme is missing."
+echo tester:secret | chpasswd 2>/dev/null
+printf 'secret\0' | as_tester 'unix_chkpwd tester nullok' || fail "the lock screen can't check a password."
+! printf 'wrong\0' | as_tester 'unix_chkpwd tester nullok' || fail "the lock screen takes a wrong password."
 ls /usr/lib/dri/*_drv_video.so || fail "there is no video driver."
 as_tester 'foot --check-config' || fail "foot rejects its settings."
 as_tester 'mpv --no-config --include=config/mpv/mpv.conf --vo=null --frames=1 av://lavfi:color' > /tmp/mpv.log ||

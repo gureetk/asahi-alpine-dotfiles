@@ -9,4 +9,4 @@ done
 
 log="$HOME/.local/state/labwc.log"
 mkdir -p "${log%/*}"
-exec dbus-run-session -- labwc > "$log" 2>&1
+exec dbus-run-session -- labwc -V > "$log" 2>&1	# -V also logs which graphics chip it uses
