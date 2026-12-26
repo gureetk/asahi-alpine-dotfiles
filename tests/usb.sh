@@ -131,6 +131,11 @@ cat "$root/boot/grub/custom.cfg"
 btrfs subvolume list "$root"
 df -h "$root"
 rm -r "$root/root/asahi-alpine-dotfiles/.git"
+# The virtual machine has no graphics chip, and labwc only draws on the processor when it is told to.
+mkdir "$out/copy"
+mount -o subvol=@desktop /dev/mapper/rescue "$out/copy"
+echo WLR_RENDERER=pixman >> "$out/copy/home/trial/.config/labwc/environment"
+umount "$out/copy"
 close_drive
 
 step "Making a USB stick, and a disk like the Mac's internal one"
