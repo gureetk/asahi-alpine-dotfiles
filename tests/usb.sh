@@ -67,7 +67,8 @@ mkdir -p "$root/boot/efi"
 mount "${loop}p1" "$root/boot/efi"
 
 container=$(docker create alpine:edge)
-docker export "$container" | tar -x -C "$root"
+# With .dockerenv, OpenRC would think that it runs in a container, and skip devices and the host name.
+docker export "$container" | tar -x -C "$root" --exclude=.dockerenv
 docker rm "$container" >/dev/null
 for d in proc sys dev; do mount --rbind /$d "$root/$d"; mount --make-rslave "$root/$d"; done
 cat /etc/resolv.conf > "$root/etc/resolv.conf"
