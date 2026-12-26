@@ -133,6 +133,11 @@ cat > /home/tester/session-test.sh <<-'END'
 	wpctl status | sed -n '/^Audio/,/Sources/p'
 	~/.config/labwc/scripts/osd.sh volume && echo "volume pop-up shown"
 	~/.config/labwc/scripts/appearance.sh toggle && ~/.config/labwc/scripts/appearance.sh --status
+	# A pretend microphone, which records silence
+	~/dotfiles/check.sh | grep -i microphone
+	pactl load-module module-null-sink media.class=Audio/Source/Virtual sink_name=mic channel_map=mono
+	sleep 2
+	~/dotfiles/check.sh | grep -i microphone
 	labwc --exit
 END
 echo 'sh ~/session-test.sh > ~/session-test.log 2>&1 &' >> /home/tester/.config/labwc/autostart
@@ -142,6 +147,7 @@ cat /home/tester/.local/state/labwc.log
 step "Results of the session"
 cat /home/tester/session-test.log
 ! grep MISSING /home/tester/session-test.log || fail "a program did not start."
+grep -q 'only records silence' /home/tester/session-test.log || fail "check.sh can't record the microphone."
 grep -q '^light$' /home/tester/session-test.log || fail "the dark style could not be switched."
 
 [ "$failed" = 0 ] || { step "$failed failed"; exit 1; }
