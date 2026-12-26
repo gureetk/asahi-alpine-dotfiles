@@ -77,6 +77,7 @@ for pair in "en Noto Sans" "ja Noto Sans CJK JP" "ko Noto Sans CJK KR" "zh-cn No
 	font=$(fc-match "sans-serif:lang=${pair%% *}" family)
 	[ "$font" = "${pair#* }" ] || fail "text in ${pair%% *} uses the font $font."
 done
+echo "Without a language, U+9AA8 uses $(fc-match 'sans-serif:lang=en:charset=9aa8' family)."
 old=/home/tester/.var/app/de.schmidhuberj.tubefeeder/data/tubefeeder
 as_tester "mkdir -p $old && echo subscriptions > $old/data.sqlite && ./install.sh dotfiles"
 grep subscriptions /home/tester/.local/share/tubefeeder/data.sqlite || fail "Pipeline's subscriptions were not copied."
