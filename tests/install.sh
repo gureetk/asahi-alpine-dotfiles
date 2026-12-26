@@ -133,15 +133,19 @@ cat > /home/tester/session-test.sh <<-'END'
 	wpctl status | sed -n '/^Audio/,/Sources/p'
 	~/.config/labwc/scripts/osd.sh volume && echo "volume pop-up shown"
 	~/.config/labwc/scripts/appearance.sh toggle && ~/.config/labwc/scripts/appearance.sh --status
+	# Only this part of check.sh, because the rest waits for services that a container doesn't have
+	{ sed -n '/^ok()/,/^note()/p; /^check_microphone()/,/^}/p' ~/dotfiles/check.sh; echo check_microphone; } > ~/mic.sh
+	timeout 15 sh ~/mic.sh
 	# A pretend microphone, which records silence
-	~/dotfiles/check.sh | grep -i microphone
 	pactl load-module module-null-sink media.class=Audio/Source/Virtual sink_name=mic channel_map=mono
 	sleep 2
-	~/dotfiles/check.sh | grep -i microphone
+	timeout 15 sh ~/mic.sh
+	wpctl get-volume @DEFAULT_AUDIO_SOURCE@
+	timeout 8 ffmpeg -nostdin -f pulse -i default -t 2 -af volumedetect -f null - 2>&1 | tail -n 12
 	labwc --exit
 END
 echo 'sh ~/session-test.sh > ~/session-test.log 2>&1 &' >> /home/tester/.config/labwc/autostart
-as_tester 'XDG_RUNTIME_DIR=/tmp/runtime WLR_BACKENDS=headless WLR_RENDERER=pixman timeout 60 start-labwc' ||
+as_tester 'XDG_RUNTIME_DIR=/tmp/runtime WLR_BACKENDS=headless WLR_RENDERER=pixman timeout 100 start-labwc' ||
 	fail "labwc did not run."
 cat /home/tester/.local/state/labwc.log
 step "Results of the session"
