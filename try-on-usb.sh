@@ -19,6 +19,10 @@ MARK="# Written by try-on-usb.sh"
 [ "$(id -u)" != 0 ] || [ -n "${TRIAL_PRIVATE:-}" ] || TRIAL_PRIVATE=yes exec unshare -m sh "$0" "$@"
 
 here=$(cd "$(dirname "$0")" && pwd)
+drive=/run/try-on-usb/drive	# the whole USB drive
+copy=/run/try-on-usb/copy
+boot=/run/try-on-usb/boot
+menu=$boot/grub/custom.cfg
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
@@ -30,13 +34,9 @@ in_copy() {
 mount_drive() {
 	[ "$(id -u)" = 0 ] || die "run this as root."
 	[ "$(findmnt -nro LABEL /)" = rescue ] || die "start the Mac from the rescue USB drive first."
-	work=$(mktemp -d /tmp/try-on-usb.XXXXXX)
-	trap 'cd /; for d in "$work"/*; do umount -l "$d" || true; done 2>/dev/null; rmdir "$work"/* "$work"' EXIT
-	trap 'exit 130' INT TERM
-	drive=$work/drive copy=$work/copy menu=$work/boot/grub/custom.cfg
-	mkdir "$drive" "$copy" "$work/boot"
+	mkdir -p "$drive" "$copy" "$boot"
 	mount -o noatime,compress=zstd:1,subvolid=5 "$(findmnt -nvro SOURCE /)" "$drive"
-	mount LABEL=rescue-boot "$work/boot"
+	mount LABEL=rescue-boot "$boot"
 	[ ! -e "$menu" ] || grep -q "^$MARK" "$menu" || die "/boot/grub/custom.cfg is from something else."
 }
 
@@ -87,7 +87,7 @@ install_desktop() {
 
 # The same entry as the rescue system's, except for the name and the subvolume
 write_menu() {
-	entry=$(sed -n '/^menuentry "Alpine Linux"/,/^}/p' "$work/boot/grub/grub.cfg" |
+	entry=$(sed -n '/^menuentry "Alpine Linux"/,/^}/p' "$boot/grub/grub.cfg" |
 		sed "s/\"Alpine Linux\"/\"$TITLE\"/; s/ rootflags=subvol=@\$/ rootflags=subvol=$COPY/")
 	echo "$entry" | grep -q " rootflags=subvol=$COPY\$" || die "the start menu has no entry to copy."
 	printf '%s\n' "$MARK. Starts the desktop unless you choose the rescue system." \

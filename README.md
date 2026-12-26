@@ -8,6 +8,27 @@ It is the Alpine version of [asahi-labwc-dotfiles](https://github.com/gureetk/as
 which stays as it was on Fedora. [labbar](https://github.com/gureetk/labbar) replaces Waybar and the
 settings windows, and its coral (`#ff7f6b`) is the accent everywhere.
 
+## Try it from the USB drive first
+
+The rescue USB drive that `alpine-m1.sh usb` makes can run the whole desktop, so you can judge it and
+its memory use before anything on the internal disk is erased. Start the Mac from the drive, choose
+"Alpine Linux", log in as `root` with Wi-Fi connected, then:
+
+```sh
+apk add -U git
+git clone https://github.com/gureetk/asahi-alpine-dotfiles.git
+cd asahi-alpine-dotfiles
+./try-on-usb.sh
+```
+
+It asks for a password for a new user called `trial`, and installs everything in a copy of the rescue
+system. The drive needs 4 GB of free space. After `reboot`, the start menu picks "Desktop trial" by
+itself. Two minutes after login, a message shows the memory in use.
+
+"Alpine Linux" in the same menu is still the rescue system. To remove the trial, start that and run
+`./try-on-usb.sh clean`. The trial has no swap, so it doesn't show how the Mac behaves when memory
+runs out.
+
 ## Install
 
 You need the encrypted Alpine that `alpine-m1.sh internal` installs, started from the internal disk
@@ -29,7 +50,9 @@ and run `./install.sh check` in the same folder. It tests the graphics, sound, v
 | `./install.sh` | Everything: programs, system settings, dotfiles and labbar |
 | `./install.sh dotfiles` | Copies the dotfiles again |
 | `./install.sh labbar` | Builds the newest labbar. Needs `doas apk add --virtual .labbar-build cargo rust build-base` first, and `doas apk del .labbar-build` afterwards |
-| `./install.sh check` | Tests the finished desktop. Changes nothing |
+| `./install.sh check` | Tests the finished desktop. Changes no settings |
+| `./install.sh check memory` | Shows the memory in use and the biggest programs. Works on any Linux, to compare |
+| `./install.sh check video` | Tests the graphics and video chips with real videos, in two or three minutes |
 
 **To update,** run `git pull` and `./install.sh`. A file you changed is kept beside the new one, as
 `<name>.bak-<date>`. Your sleep timers, display scale and dark style are never replaced.
@@ -101,9 +124,10 @@ rest is read at the next login.
 ## Layout
 
 ```
-install.sh    the installer
-check.sh      the tests behind "./install.sh check"
-config/       copied to ~/.config
-system/       copied to /
-tests/        installs everything in an Alpine container, on every push
+install.sh      the installer
+check.sh        the tests behind "./install.sh check"
+try-on-usb.sh   the trial on the rescue USB drive
+config/         copied to ~/.config
+system/         copied to /
+tests/          installs everything in an Alpine container, and runs the USB trial in a virtual machine
 ```
