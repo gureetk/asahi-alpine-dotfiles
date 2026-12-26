@@ -5,6 +5,7 @@
 #   ./install.sh dotfiles   only copy the dotfiles again, for example after "git pull"
 #   ./install.sh labbar     only build and install the newest labbar
 #   ./install.sh check      in the finished desktop: test that everything works
+#                           ("check memory" and "check video" show more about those two)
 #
 # Run it as your own user. It asks for your password once. It is safe to run again: a file of yours
 # that differs is kept beside the new one, as <name>.bak-<date>.
@@ -46,13 +47,16 @@ die() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 
 # --- as root ------------------------------------------------------------------------------------
 
+# try-on-usb.sh runs this in a copy of the rescue system, and says itself what to do next.
+in_trial() { [ "$(findmnt -nro FSROOT / 2>/dev/null)" = /@desktop ]; }
+
 as_user() { su "$user" -s /bin/sh -c "'$here/install.sh' $1"; }
 
 check_system() {
 	[ -f /etc/alpine-release ] || die "this is not Alpine Linux."
 	[ "$(uname -m)" = aarch64 ] || die "this is not an ARM machine."
-	[ "$(findmnt -nro LABEL / 2>/dev/null)" != rescue ] ||
-		die "this is the rescue drive. Run this in the Alpine on the internal disk."
+	[ "$(findmnt -nro LABEL / 2>/dev/null)" != rescue ] || in_trial ||
+		die "this is the rescue drive. To try the desktop on it, run ./try-on-usb.sh."
 	grep -q '^@testing .*/edge/testing' /etc/apk/repositories ||
 		die "/etc/apk/repositories has no line that starts with @testing."
 }
@@ -125,6 +129,7 @@ cmd_system() {
 	as_user labbar || die "labbar could not be built. Everything else is ready, so just run this again."
 	say "Removing the tools that were only needed to build labbar"
 	apk del -q .labbar-build
+	! in_trial || return 0
 
 	cat <<-END
 
@@ -188,6 +193,6 @@ system) cmd_system ;;
 dotfiles | labbar)
 	[ "$(id -u)" != 0 ] || die "run this as your own user, without doas."
 	"cmd_$1" ;;
-check) exec "$here/check.sh" ;;
-*) sed -n '4,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
+check) shift; exec "$here/check.sh" "$@" ;;
+*) sed -n '4,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

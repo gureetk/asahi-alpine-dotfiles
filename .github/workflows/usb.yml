@@ -1,0 +1,27 @@
+name: USB trial
+
+on:
+  push:
+    paths:
+      - try-on-usb.sh
+      - check.sh
+      - tests/usb.sh
+      - tests/vm.py
+      - .github/workflows/usb.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  usb:
+    name: Start the desktop from a USB drive (virtual ARM machine)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends qemu-system-arm qemu-efi-aarch64 \
+            btrfs-progs cryptsetup-bin gdisk dosfstools grub-efi-arm64-bin grub2-common
+      - run: sudo tests/usb.sh /mnt/usb-test

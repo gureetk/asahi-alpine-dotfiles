@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck -s sh install.sh check.sh tests/*.sh config/labwc/autostart config/labwc/shutdown config/labwc/scripts/*.sh system/etc/local.d/memory.start system/usr/local/bin/*
+      - run: shellcheck -s sh install.sh check.sh try-on-usb.sh tests/*.sh config/labwc/autostart config/labwc/shutdown config/labwc/scripts/*.sh system/etc/local.d/memory.start system/usr/local/bin/*
 
   install:
     name: Install on Alpine edge (ARM)
