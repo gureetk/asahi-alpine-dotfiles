@@ -81,6 +81,11 @@ Press **Ctrl+?** for a list of every shortcut. The first ones to know:
 - **Right-click the desktop** for display scale, dark style, and power and sleep settings.
 - **Files:** Ctrl+E opens PCManFM. Click a USB stick in its sidebar to open it, and click the arrow beside
   it before you unplug it. The internal disk's partitions are hidden, and nothing is mounted by itself.
+- **Archives:** right-click files in PCManFM to pack them, or an archive to unpack it.
+- **Terminal:** Bash, with Tab completion and a history of 10,000 commands. `man NAME` shows the manual.
+- **Pipeline's subscriptions:** if your home folder has the data of Pipeline's Flatpak, from
+  `~/.var/app/de.schmidhuberj.tubefeeder`, `./install.sh dotfiles` copies it. Do that before you open
+  Pipeline for the first time.
 - **Lid and power button:** both lock the screen and put the Mac to sleep.
 - **YouTube:** Pipeline plays videos in `mpv`, which decodes them on the M1's video chip. To check,
   run `mpv -v 'VIDEO-URL' 2>&1 | grep -i 'hardware decoding'`. It should say `vaapi`.

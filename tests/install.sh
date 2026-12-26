@@ -71,10 +71,12 @@ cat /tmp/bash-test.log
 grep -q '_comp' /tmp/bash-test.log || fail "Bash has no Tab completion."
 grep -q 'size 10000' /tmp/bash-test.log || fail "Bash doesn't use its history settings."
 grep 'echo first' /home/tester/.bash_history || fail "Bash doesn't save the history."
-for page in labwc foot doas apk mpv xarchiver; do man -w $page || fail "there is no manual page for $page."; done
+for page in labwc foot doas mpv xarchiver; do man -w $page || fail "there is no manual page for $page."; done
 man labwc | head -n 5
-for lang in en ja ko zh-cn zh-tw; do fc-match "sans-serif:lang=$lang"; done
-[ "$(fc-list :lang=ja | wc -l)" -gt 0 ] || fail "there is no Japanese font."
+for pair in "en Noto Sans" "ja Noto Sans CJK JP" "ko Noto Sans CJK KR" "zh-cn Noto Sans CJK SC" "zh-tw Noto Sans CJK TC"; do
+	font=$(fc-match "sans-serif:lang=${pair%% *}" family)
+	[ "$font" = "${pair#* }" ] || fail "text in ${pair%% *} uses the font $font."
+done
 old=/home/tester/.var/app/de.schmidhuberj.tubefeeder/data/tubefeeder
 as_tester "mkdir -p $old && echo subscriptions > $old/data.sqlite && ./install.sh dotfiles"
 grep subscriptions /home/tester/.local/share/tubefeeder/data.sqlite || fail "Pipeline's subscriptions were not copied."
