@@ -100,7 +100,8 @@ for s in killprocs mount-ro savecache; do rescue rc-update -q add $s shutdown; d
 echo 'ttyAMA0::respawn:/bin/login -f root' >> "$root/etc/inittab"
 echo ttyAMA0 >> "$root/etc/securetty"
 
-grub-install --target=arm64-efi --efi-directory="$root/boot/efi" --boot-directory="$root/boot" --removable --no-nvram
+grub-install --target=arm64-efi --efi-directory="$root/boot/efi" --boot-directory="$root/boot" --removable --no-nvram \
+	--no-uefi-secure-boot
 cat > "$root/boot/grub/grub.cfg" <<END
 set timeout=3
 insmod all_video

@@ -11,3 +11,7 @@ echo Y > $zswap/enabled
 echo 1000 > /sys/kernel/mm/lru_gen/min_ttl_ms		# protects the last second of active memory
 echo madvise > /sys/kernel/mm/transparent_hugepage/enabled
 sysctl -q -w vm.swappiness=100 vm.page-cluster=0
+
+# Linux would keep about 350 MB free all the time. That amount grows with the size of a memory page,
+# which is 16 KB on a Mac. 64 MB is plenty.
+sysctl -q -w vm.min_free_kbytes=65536

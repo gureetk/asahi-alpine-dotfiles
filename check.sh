@@ -38,9 +38,14 @@ check_renderer() {	# who, and what it says it draws with
 
 check_driver() { check "The video chip's driver is running" sh -c 'ls -d /sys/bus/platform/drivers/avd/*.video-codec'; }
 
+# "In use" is everything that a new program can't get. That includes a reserve that Linux keeps free.
 memory_in_use() {
-	awk '/^MemTotal/ { total = $2 } /^MemAvailable/ { free = $2 }
-		END { printf "%d MB of memory in use\n", (total - free) / 1024 }' /proc/meminfo
+	awk '{ mb[$1] = $2 / 1024 }
+		END {
+			in_use = mb["MemTotal:"] - mb["MemAvailable:"]
+			used = mb["MemTotal:"] - mb["MemFree:"] - mb["Active(file):"] - mb["Inactive(file):"] - mb["KReclaimable:"]
+			printf "%d MB in use: %d MB used and %d MB kept free by Linux\n", in_use, used, in_use - used
+		}' /proc/meminfo
 }
 
 finish() {
@@ -93,6 +98,11 @@ cmd_memory() {
 		/^RssAnon:/ { used[name] += $2 }
 		END { for (name in used) if (used[name] >= 1024) printf "%6d  %s\n", used[name] / 1024, name }' |
 		sort -rn | head -n 15
+	echo
+	echo "The kernel's own figures, in MB:"
+	awk '/^(AnonPages|Shmem|Slab|SUnreclaim|KernelStack|PageTables):/ { printf "%6d  %s\n", $2 / 1024, $1 }' /proc/meminfo |
+		tr -d :
+	awk '{ printf "%6d  %s\n", $1 / 1024, "vm.min_free_kbytes" }' /proc/sys/vm/min_free_kbytes
 }
 
 # --- check video --------------------------------------------------------------------------------

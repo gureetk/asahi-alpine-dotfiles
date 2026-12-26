@@ -138,8 +138,9 @@ class Machine:
 vm = Machine()
 
 step("Starting the default entry")
-expect("the start menu offers both systems", vm.wait("Desktop trial", 180) and vm.wait("Alpine Linux", 5))
-opened = vm.unlock(0)
+menu = bool(vm.wait("Desktop trial", 120) and vm.wait("Alpine Linux", 5))
+expect("the start menu offers both systems", menu)
+opened = menu and vm.unlock(0)
 expect("the drive opens with its passphrase", opened)
 if not opened:
     vm.picture("stuck")
@@ -163,6 +164,7 @@ expect("the memory in use was measured", vm.poll("test -s /home/trial/memory.txt
 time.sleep(8)
 vm.picture("memory")
 print(vm.run("cat /home/trial/memory.txt"))
+expect("the memory settings are on", vm.run("cat /proc/sys/vm/min_free_kbytes") == "65536")
 print(vm.run("cat /home/trial/.local/state/labwc.log"))
 
 step("Running the checks in a terminal")
