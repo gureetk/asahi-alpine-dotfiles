@@ -50,6 +50,10 @@ make_copy() {
 	for d in proc sys dev; do mount --rbind /$d "$copy/$d"; done
 	# Without the other entries, its home folders, logs and kernels stay inside the copy.
 	awk '$2 == "/"' /etc/fstab > "$copy/etc/fstab"
+	# The file manager shows other USB sticks, but not the partitions of this one.
+	mkdir -p "$copy/etc/udev/rules.d"
+	echo 'SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="RESCUE|rescue*", ENV{UDISKS_IGNORE}="1"' \
+		> "$copy/etc/udev/rules.d/92-hide-rescue-drive.rules"
 }
 
 make_user() {

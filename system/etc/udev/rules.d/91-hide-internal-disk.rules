@@ -1,0 +1,2 @@
+# Keeps the partitions of the Mac's internal disk (macOS, recovery and start-up) out of the file manager.
+SUBSYSTEM=="block", KERNEL=="nvme*", ENV{UDISKS_IGNORE}="1"

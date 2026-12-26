@@ -37,7 +37,11 @@ class Machine:
             *(["-accel", "kvm", "-cpu", "host"] if kvm else ["-accel", "tcg,thread=multi", "-cpu", "cortex-a76"]),
             "-bios", "/usr/share/qemu-efi-aarch64/QEMU_EFI.fd",
             "-drive", f"file={drive},format=raw,if=virtio,cache=unsafe",
+            "-drive", f"file={out}/internal.img,format=raw,if=none,id=internal",
+            "-device", "nvme,drive=internal,serial=internal",
             "-device", "virtio-gpu-pci", "-device", "qemu-xhci", "-device", "usb-kbd", "-device", "usb-tablet",
+            "-drive", f"file={out}/stick.img,format=raw,if=none,id=stick",
+            "-device", "usb-storage,drive=stick,removable=on",
             "-nic", "none",
             "-monitor", f"unix:{sockets[0]},server=on,wait=off",
             "-serial", f"unix:{sockets[1]},server=on,wait=off",
@@ -97,6 +101,19 @@ class Machine:
         self.serial.sendall(f"echo BEGIN; {command}; echo END$?\n".encode())
         found = self.wait(r"\nBEGIN\r?\n((?:.|\n)*?)END\d+", seconds, start)
         return found.group(1).replace("\r", "").strip() if found else "(no answer)"
+
+    def session(self, command, seconds=60):
+        """Runs a command as the user who is logged in, inside the desktop's session."""
+        names = "DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY"
+        return self.run(f"""su trial -s /bin/sh -c 'export $(tr "\\0" "\\n" < /proc/$(pidof labbar)/environ | """
+                        f"""grep -E "^({names})="); {command}'""", seconds)
+
+    def memory(self, when):
+        """Shows the memory in use, and what the services behind the file manager use of it."""
+        print(when + ": " + self.run("sh /root/asahi-alpine-dotfiles/check.sh memory | head -n 1"))
+        print(self.run("for p in $(pidof pcmanfm udisksd gvfsd gvfs-udisks2-volume-monitor gvfsd-trash gvfsd-metadata);"
+                       " do echo $(cat /proc/$p/comm) $(grep -E '^(Pss|Private_Dirty):' /proc/$p/smaps_rollup); done"),
+              flush=True)
 
     def poll(self, command, seconds):
         end = time.time() + seconds
@@ -166,15 +183,27 @@ vm.poll("grep -E '[0-9] failed|Everything' /home/trial/video.txt", 900)
 print(vm.run("cat /home/trial/video.txt"))
 print(vm.run("ls /home/trial/.cache/check-video; tail -n 25 /home/trial/.cache/check-video/pattern.log"))
 
+vm.memory("Before the file manager")
+expect("the services for USB sticks don't run yet", vm.run("pidof udisksd gvfsd | wc -w") == "0")
 vm.keys("ctrl-e")
 expect("Ctrl+E opens the file manager", vm.poll("pidof pcmanfm", 90))
 time.sleep(20)
 vm.picture("files")
-print(vm.run("grep -E '^(Pss|Private)' /proc/$(pidof pcmanfm)/smaps_rollup"))
-print(vm.run("sh /root/asahi-alpine-dotfiles/check.sh memory"))
+volumes = vm.session("gio mount -li")
+print(volumes)
+expect("the USB stick is listed", "STICK" in volumes)
+expect("the internal disk and the rescue drive are hidden", not re.search("INTERNAL|rescue|nvme", volumes, re.I))
+print(vm.run("mount | grep -E 'nvme|/media'; blkid"))
+expect("nothing is mounted by itself", vm.run("grep -cE 'nvme|/media' /proc/mounts") == "0")
+print(vm.session("gio mount -d $(readlink -f /dev/disk/by-label/STICK)"))
+expect("the USB stick can be opened", vm.run("grep -c /STICK /proc/mounts") == "1")
+time.sleep(5)
+vm.picture("stick")
+vm.memory("With the file manager and a USB stick open")
 vm.keys("ctrl-shift-q")
 time.sleep(8)
 expect("the file manager stops when its window closes", vm.run("pidof pcmanfm | wc -w") == "0")
+vm.memory("After closing it")
 
 step("Going back to the rescue system")
 start = len(vm.log)

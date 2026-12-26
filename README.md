@@ -79,9 +79,8 @@ Press **Ctrl+?** for a list of every shortcut. The first ones to know:
 - **Bar:** Wi-Fi, Bluetooth, sound, clipboard history, brightness, battery, calendar and power are in
   [labbar](https://github.com/gureetk/labbar#readme).
 - **Right-click the desktop** for display scale, dark style, and power and sleep settings.
-- **Files:** Ctrl+E opens PCManFM, which only uses memory while its window is open. Deleted files go to
-  Trash in its sidebar, and Shift+Delete deletes for good. USB sticks don't appear in it, because that
-  needs more background services (`gvfs` and `udisks2`).
+- **Files:** Ctrl+E opens PCManFM. Click a USB stick in its sidebar to open it, and click the arrow beside
+  it before you unplug it. The internal disk's partitions are hidden, and nothing is mounted by itself.
 - **Lid and power button:** both lock the screen and put the Mac to sleep.
 - **YouTube:** Pipeline plays videos in `mpv`, which decodes them on the M1's video chip. To check,
   run `mpv -v 'VIDEO-URL' 2>&1 | grep -i 'hardware decoding'`. It should say `vaapi`.
@@ -100,6 +99,9 @@ They all start in `~/.config/labwc/autostart`. PipeWire starts there and not as 
 service, so that it shares the session's D-Bus and needs no supervisor processes. The system services
 are `elogind`, `polkit`, `greetd`, `iwd`, `bluetooth`, `speakersafetyd`, `nftables` and `earlyoom`.
 **Never remove `speakersafetyd`:** it protects the speakers.
+
+`gvfs` and `udisks2`, for USB sticks and the trash, start with the first app that needs them, such as
+the file manager, and then stay until you log out.
 
 ## Changing things
 

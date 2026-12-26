@@ -63,6 +63,7 @@ cmd_check() {
 
 	echo "Sound"
 	for p in pipewire wireplumber pipewire-pulse; do check "$p is running" running "$p"; done
+	check "Sound has priority over other programs" running rtkit-daemon
 	check "There is a sound output" wpctl get-volume @DEFAULT_AUDIO_SINK@
 
 	echo "Video"

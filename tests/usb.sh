@@ -44,7 +44,7 @@ loop=$(losetup -fP --show "$drive")
 mkfs.vfat -F 32 -n RESCUE "${loop}p1" >/dev/null
 mkfs.ext4 -q -L rescue-boot -O '^metadata_csum_seed,^orphan_file' "${loop}p2"
 # A quick key, because the virtual machine is slow
-printf %s "$passphrase" | cryptsetup luksFormat -q --type luks2 --pbkdf pbkdf2 --pbkdf-force-iterations 1000 \
+printf %s "$passphrase" | cryptsetup luksFormat -q --type luks2 --label rescue-luks --pbkdf pbkdf2 --pbkdf-force-iterations 1000 \
 	--key-file - "${loop}p3"
 luks=$(blkid -s UUID -o value "${loop}p3")
 printf %s "$passphrase" | cryptsetup open --key-file - "${loop}p3" rescue
@@ -130,6 +130,16 @@ btrfs subvolume list "$root"
 df -h "$root"
 rm -r "$root/root/asahi-alpine-dotfiles/.git"
 close_drive
+
+step "Making a USB stick, and a disk like the Mac's internal one"
+truncate -s 64M "$out/stick.img"
+mkfs.vfat -n STICK "$out/stick.img" >/dev/null
+truncate -s 128M "$out/internal.img"
+sgdisk -n 1:0:+48M -t 1:ef00 -n 2:0:0 -t 2:8300 "$out/internal.img" >/dev/null
+loop=$(losetup -fP --show "$out/internal.img")
+mkfs.vfat -n INTERNAL-1 "${loop}p1" >/dev/null
+mkfs.ext4 -q -L INTERNAL-2 "${loop}p2"
+losetup -d "$loop"
 
 step "Starting it in a virtual machine"
 python3 "$here/tests/vm.py" "$drive" "$out"

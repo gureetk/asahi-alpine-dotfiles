@@ -16,7 +16,7 @@ LABBAR_REPO=${LABBAR_REPO:-https://github.com/gureetk/labbar}
 
 # Everything the desktop needs. Services for OpenRC come along by themselves.
 PACKAGES="
-	dbus eudev elogind polkit-elogind greetd greetd-tuigreet
+	dbus dbus-daemon-launch-helper eudev elogind polkit-elogind greetd greetd-tuigreet
 	mesa-dri-gallium mesa-egl mesa-gbm mesa-gles xwayland
 	labwc foot fuzzel mako swayidle swaylock wlopm wlr-randr
 	libnotify grim slurp wl-clipboard playerctl
@@ -26,7 +26,7 @@ PACKAGES="
 	pipewire pipewire-pulse pipewire-alsa wireplumber rtkit
 	asahi-audio alsa-ucm-conf-asahi speakersafetyd
 	earlyoom git
-	pcmanfm
+	pcmanfm gvfs udisks2
 	mpv yt-dlp yt-dlp-ejs-rt-quickjs avd-fw@testing libva-v4l2_request@testing"
 
 # Skipped with a message when Alpine doesn't have one of them at the moment.
@@ -168,10 +168,6 @@ cmd_dotfiles() {
 		put "$here/config/librewolf/librewolf/librewolf.overrides.cfg" "$HOME/.librewolf/librewolf.overrides.cfg"
 	mkdir -p "$HOME/Pictures/Screenshots"
 	color_folders
-	# The file manager's own trash view needs more background services, so this is a plain bookmark.
-	mkdir -p "$HOME/.local/share/Trash/files"
-	[ -e "$config/gtk-3.0/bookmarks" ] ||
-		echo "file://$HOME/.local/share/Trash/files Trash" > "$config/gtk-3.0/bookmarks"
 }
 
 # Apps look for icons in your home folder first, so these copies replace the standard blue folders.
