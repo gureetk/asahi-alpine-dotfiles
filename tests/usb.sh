@@ -6,6 +6,9 @@
 
 set -eu
 
+# Mounts in private, because other programs would get copies and keep the encrypted drive open.
+[ -n "${USB_TEST_PRIVATE:-}" ] || USB_TEST_PRIVATE=yes exec unshare -m "$0" "$@"
+
 here=$(cd "$(dirname "$0")/.." && pwd)
 out=$1
 root=$out/root
@@ -24,7 +27,12 @@ open_drive() {
 
 close_drive() {
 	umount -R "$root"
-	cryptsetup close rescue
+	cryptsetup close rescue || {
+		echo "These programs still use it:"
+		grep -ls ' /dev/mapper/rescue ' /proc/[0-9]*/mountinfo | cut -d/ -f3 |
+			while read -r p; do ps -o pid=,args= "$p"; done
+		exit 1
+	}
 	losetup -d "$loop"
 }
 
