@@ -73,6 +73,7 @@ install_desktop() {
 	in_copy chown -R "$NAME:$NAME" "/home/$NAME"
 	in_copy env DOAS_USER="$NAME" "/home/$NAME/asahi-alpine-dotfiles/install.sh" system
 	umount "$home/.cache"
+	in_copy chown "$NAME:$NAME" "/home/$NAME/.cache"
 	# For the 3D test in "check video", which is skipped without it
 	in_copy apk add -q glmark2@testing || true
 	# The start menu starts the rescue system's kernel, so the copy has to keep the same modules.
@@ -84,7 +85,7 @@ install_desktop() {
 	(
 		sleep 120
 		~/asahi-alpine-dotfiles/check.sh memory > ~/memory.txt
-		notify-send -t 0 "$(head -n 1 ~/memory.txt)" "Two minutes after login. The rest is in memory.txt."
+		notify-send -t 0 "$(head -n 1 ~/memory.txt)" "The details are in memory.txt."
 	) &
 	END
 }

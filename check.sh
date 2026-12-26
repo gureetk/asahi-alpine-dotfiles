@@ -76,7 +76,7 @@ cmd_check() {
 	check "Players know which driver to use (${LIBVA_DRIVER_NAME:-none})" [ -n "${LIBVA_DRIVER_NAME:-}" ]
 
 	echo "Memory"
-	if [ "$(findmnt -nro LABEL /)" = rescue ]; then
+	if [ "$(findmnt -nro FSROOT /)" = /@desktop ]; then
 		note "The USB drive has no swap. The installed system gets 12 GB, with compression."
 	else
 		check "Swap is on" file_has /proc/swaps /swap/swapfile
