@@ -26,6 +26,10 @@ step "Installing"
 as_tester ./install.sh
 
 step "Checking what was installed"
+# shellcheck disable=SC2013
+for p in $(sed -n 's/^APPS="\(.*\)"/\1/p' /repo/install.sh); do
+	apk info -qe "$p" || { echo "$p was skipped, because of this:"; apk add --simulate "$p" || true; }
+done
 for p in m1n1 u-boot-asahi grub cargo rust; do
 	! apk info -qe $p || fail "$p is installed."
 done
@@ -37,6 +41,7 @@ grep base-session /usr/lib/pam.d/greetd || fail "greetd doesn't start a session.
 grep pam_elogind /usr/lib/pam.d/base-session || fail "logging in doesn't start an elogind session."
 grep 'hook input.*policy drop' /etc/nftables.nft || fail "the firewall lets everything in."
 # It needs a terminal even to print its help.
+apk add -q python3
 python3 -c 'import pty; pty.spawn(["tuigreet", "--help"])' > /tmp/tuigreet.txt
 # shellcheck disable=SC2013
 for option in $(grep -o -- '--[a-z-]*' /usr/local/bin/labwc-greeter); do
