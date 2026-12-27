@@ -176,7 +176,8 @@ test_starts() {
 	echo "        Starting a short video 10 times ..."
 	good=0
 	for i in 1 2 3 4 5 6 7 8 9 10; do
-		timeout 20 mpv --no-input-terminal --length=1 --log-file="$dir/start-$i.log" "$dir/vp9.webm" >/dev/null 2>&1
+		timeout 20 mpv --no-input-terminal --no-resume-playback --no-save-position-on-quit --length=1 \
+			--log-file="$dir/start-$i.log" "$dir/vp9.webm" >/dev/null 2>&1
 		! grep -q 'Using hardware decoding' "$dir/start-$i.log" ||
 			grep -q 'Error while decoding' "$dir/start-$i.log" || { good=$((good + 1)); rm "$dir/start-$i.log"; }
 	done
@@ -193,7 +194,7 @@ find_render_node() {
 
 play() {	# name, log, seconds before giving up, then what to play
 	name=$1 log=$dir/$2 limit=$3; shift 3
-	timeout "$limit" mpv --fullscreen --no-input-terminal --log-file="$log" \
+	timeout "$limit" mpv --fullscreen --no-input-terminal --no-resume-playback --no-save-position-on-quit --log-file="$log" \
 		--term-status-msg="dropped \${frame-drop-count}" "$@" > "$dir/mpv.txt" 2>&1 || return 1
 	decoder=$(sed -n 's/.*Using hardware decoding (\(.*\)).*/\1/p' "$log" | tail -n 1)
 	dropped=$(tr '\r' '\n' < "$dir/mpv.txt" | sed -n 's/.*dropped \([0-9][0-9]*\).*/\1/p' | tail -n 1)

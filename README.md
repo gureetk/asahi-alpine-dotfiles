@@ -96,6 +96,8 @@ Press **Ctrl+?** for a list of every shortcut. The first ones to know:
 - **Lid and power button:** both lock the screen and put the Mac to sleep.
 - **YouTube:** Pipeline plays videos in `mpv`, which decodes them on the M1's video chip. To check,
   run `mpv -v 'VIDEO-URL' 2>&1 | grep -i 'hardware decoding'`. It should say `vaapi`.
+- **Resuming:** `mpv` continues a file or YouTube video where you closed it, also from Pipeline. A video
+  that played to the end starts from the beginning. The positions are in `~/.local/state/mpv/watch_later`.
 - **Video on the processor:** `mpv` says so on screen when a video doesn't play on the video chip.
   That is normal for AV1, which the M1's chip can't play.
 - **H.264 and HEVC:** Alpine leaves these out of the video chip's firmware because of their patents.
