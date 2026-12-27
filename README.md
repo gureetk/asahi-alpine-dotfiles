@@ -45,7 +45,9 @@ cd asahi-alpine-dotfiles
 ./install.sh
 ```
 
-It asks for your password once, and stops before changing anything if a package is missing. Building
+It asks for your password once, and stops before changing anything if a package is missing. It only
+skips apps such as the browsers and `yt-dlp` (for YouTube) when Alpine can't install them that day, and
+says so. `./install.sh update` tries them again. Building
 labbar takes a few minutes. Then restart with `doas reboot`, log in, open a terminal with Ctrl+Enter
 and run `./install.sh check` in the same folder. It tests the graphics, sound, video and services.
 

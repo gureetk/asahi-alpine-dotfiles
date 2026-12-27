@@ -29,10 +29,11 @@ PACKAGES="
 	earlyoom git
 	pcmanfm gvfs udisks2 xarchiver zip unzip 7zip tar bzip2 xz zstd
 	bash bash-completion mandoc mandoc-apropos man-pages less
-	mpv yt-dlp yt-dlp-ejs-rt-quickjs avd-fw@testing libva-v4l2_request@testing"
+	mpv ffmpeg avd-fw@testing libva-v4l2_request@testing"
 
-# Skipped with a message when Alpine doesn't have one of them at the moment.
-APPS="librewolf chromium pipeline imv zathura zathura-pdf-mupdf nnn micro"
+# The desktop also works without these, so one that can't be installed is skipped with a message. In
+# Alpine edge that happens for a day or two when something they share is new, such as Python.
+APPS="yt-dlp yt-dlp-ejs-rt-quickjs librewolf chromium pipeline imv zathura zathura-pdf-mupdf nnn micro"
 
 # Only needed to build labbar, and removed afterwards.
 BUILD_PACKAGES="cargo rust build-base"
@@ -73,16 +74,20 @@ install_packages() {
 	say "Checking the packages"
 	apk update -q || die "the package lists could not be downloaded. Is Wi-Fi connected?"
 	wanted="$PACKAGES"
-	for p in $APPS; do
-		if [ -n "$(apk search -qx "$p")" ]; then
-			wanted="$wanted $p"
-		else
-			echo "    $p is not available right now, so it is skipped."
-		fi
-	done
 	# shellcheck disable=SC2086
 	plan=$(apk add --simulate $wanted 2>&1) || die "these packages can't be installed together:
 $plan"
+	skipped=
+	for p in $APPS; do
+		# shellcheck disable=SC2086
+		if new_plan=$(apk add --simulate $wanted "$p" 2>&1); then
+			wanted="$wanted $p"
+			plan=$new_plan
+		else
+			skipped="$skipped $p"
+		fi
+	done
+	[ -z "$skipped" ] || echo "    Alpine can't install these at the moment, so they are skipped:$skipped"
 	for p in $BOOT_PACKAGES; do
 		! echo "$plan" | grep -q "Installing $p (" ||
 			die "this would install $p, which changes how the Mac starts. Nothing was changed."
@@ -138,6 +143,7 @@ cmd_system() {
 	as_user dotfiles
 	if [ "${1:-}" = update ]; then
 		say "Everything is up to date. Restart to use all of it: doas reboot"
+		say_skipped
 		return
 	fi
 	say "Installing the tools to build labbar"
@@ -167,6 +173,13 @@ cmd_system() {
 	If the login screen does not appear, hold fn and press Ctrl+Option+F2, log in, and run:
 	  doas rc-update del greetd default && doas reboot
 	END
+	say_skipped
+}
+
+say_skipped() {
+	[ -n "$skipped" ] || return 0
+	echo
+	echo "Still missing:$skipped. To try these again in a day or two, run: ./install.sh update"
 }
 
 # --- as the user --------------------------------------------------------------------------------

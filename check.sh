@@ -88,6 +88,8 @@ cmd_check() {
 	echo "Video"
 	check_driver
 	check "Players know which driver to use (${LIBVA_DRIVER_NAME:-none})" [ -n "${LIBVA_DRIVER_NAME:-}" ]
+	command -v yt-dlp >/dev/null ||
+		note "yt-dlp is missing, so YouTube doesn't play. To try to install it again, run ./install.sh update"
 
 	echo "Memory"
 	if [ "$(findmnt -nro FSROOT /)" = /@desktop ]; then
