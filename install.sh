@@ -2,9 +2,11 @@
 # Sets up the labwc desktop on the encrypted Alpine Linux that alpine-m1.sh installed.
 #
 #   ./install.sh            everything: programs, system settings, dotfiles and labbar
-#   ./install.sh dotfiles   only copy the dotfiles again, for example after "git pull"
+#   ./install.sh update     after "git pull": the same, but keeps the labbar that you have
+#   ./install.sh dotfiles   only copy the dotfiles again
 #   ./install.sh labbar     only build and install the newest labbar
 #   ./install.sh check      in the finished desktop: test that everything works
+#                           ("check memory" and "check video" show more about those two)
 #
 # Run it as your own user. It asks for your password once. It is safe to run again: a file of yours
 # that differs is kept beside the new one, as <name>.bak-<date>.
@@ -15,30 +17,38 @@ LABBAR_REPO=${LABBAR_REPO:-https://github.com/gureetk/labbar}
 
 # Everything the desktop needs. Services for OpenRC come along by themselves.
 PACKAGES="
-	dbus eudev elogind polkit-elogind greetd greetd-tuigreet
+	dbus dbus-daemon-launch-helper eudev elogind polkit-elogind greetd greetd-tuigreet
 	mesa-dri-gallium mesa-egl mesa-gbm mesa-gles xwayland
 	labwc foot fuzzel mako swayidle swaylock wlopm wlr-randr
 	libnotify grim slurp wl-clipboard playerctl
-	font-awesome-free font-awesome-brands font-dejavu font-noto font-noto-emoji
+	font-awesome-free font-awesome-brands font-dejavu font-noto font-noto-emoji font-noto-cjk
 	adwaita-icon-theme hicolor-icon-theme gsettings-desktop-schemas glib
 	iwd openresolv nftables bluez pipewire-spa-bluez
 	pipewire pipewire-pulse pipewire-alsa wireplumber rtkit
-	asahi-audio alsa-ucm-conf-asahi speakersafetyd
+	asahi-audio triforce alsa-ucm-conf-asahi speakersafetyd
 	earlyoom git
-	mpv yt-dlp yt-dlp-ejs-rt-quickjs avd-fw@testing libva-v4l2_request@testing"
+	pcmanfm gvfs udisks2 xarchiver zip unzip 7zip tar bzip2 xz zstd
+	bash bash-completion mandoc mandoc-apropos man-pages less
+	mpv ffmpeg avd-fw@testing libva-v4l2_request@testing"
 
-# Skipped with a message when Alpine doesn't have one of them at the moment.
-APPS="librewolf chromium pipeline imv zathura zathura-pdf-mupdf nnn micro"
+# The desktop also works without these, so one that can't be installed is skipped with a message. In
+# Alpine edge that happens for a day or two when something they share is new, such as Python.
+APPS="yt-dlp yt-dlp-ejs-rt-quickjs librewolf chromium pipeline imv zathura zathura-pdf-mupdf nnn micro"
 
 # Only needed to build labbar, and removed afterwards.
 BUILD_PACKAGES="cargo rust build-base"
 
 SERVICES="elogind polkit bluetooth speakersafetyd nftables earlyoom local greetd"
 
+# The manual page of every installed program. Installed last, because otherwise the build tools would
+# bring theirs too.
+MANUALS="docs"
+
 # These would change how the Mac starts, which the install guide does as a step of its own.
 BOOT_PACKAGES="m1n1 u-boot-asahi grub grub-efi"
 
 here=$(cd "$(dirname "$0")" && pwd)
+ICONS=${ICONS:-/usr/share/icons/Adwaita}
 stamp=$(date +%Y%m%d-%H%M%S)
 
 say() { printf '\n==> %s\n' "$*"; }
@@ -46,13 +56,16 @@ die() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 
 # --- as root ------------------------------------------------------------------------------------
 
+# try-on-usb.sh runs this in a copy of the rescue system, and says itself what to do next.
+in_trial() { [ "$(findmnt -nro FSROOT / 2>/dev/null)" = /@desktop ]; }
+
 as_user() { su "$user" -s /bin/sh -c "'$here/install.sh' $1"; }
 
 check_system() {
 	[ -f /etc/alpine-release ] || die "this is not Alpine Linux."
 	[ "$(uname -m)" = aarch64 ] || die "this is not an ARM machine."
-	[ "$(findmnt -nro LABEL / 2>/dev/null)" != rescue ] ||
-		die "this is the rescue drive. Run this in the Alpine on the internal disk."
+	[ "$(findmnt -nro LABEL / 2>/dev/null)" != rescue ] || in_trial ||
+		die "this is the rescue drive. To try the desktop on it, run ./try-on-usb.sh."
 	grep -q '^@testing .*/edge/testing' /etc/apk/repositories ||
 		die "/etc/apk/repositories has no line that starts with @testing."
 }
@@ -61,27 +74,31 @@ install_packages() {
 	say "Checking the packages"
 	apk update -q || die "the package lists could not be downloaded. Is Wi-Fi connected?"
 	wanted="$PACKAGES"
-	for p in $APPS; do
-		if [ -n "$(apk search -qx "$p")" ]; then
-			wanted="$wanted $p"
-		else
-			echo "    $p is not available right now, so it is skipped."
-		fi
-	done
 	# shellcheck disable=SC2086
 	plan=$(apk add --simulate $wanted 2>&1) || die "these packages can't be installed together:
 $plan"
+	skipped=
+	for p in $APPS; do
+		# shellcheck disable=SC2086
+		if new_plan=$(apk add --simulate $wanted "$p" 2>&1); then
+			wanted="$wanted $p"
+			plan=$new_plan
+		else
+			skipped="$skipped $p"
+		fi
+	done
+	[ -z "$skipped" ] || echo "    Alpine can't install these at the moment, so they are skipped:$skipped"
 	for p in $BOOT_PACKAGES; do
 		! echo "$plan" | grep -q "Installing $p (" ||
 			die "this would install $p, which changes how the Mac starts. Nothing was changed."
 	done
+	# The trial starts the rescue system's kernel, so its own must stay the same.
+	! in_trial || ! echo "$plan" | grep -qE '(Installing|Upgrading|Replacing) linux-(asahi|lts) ' ||
+		die "this would replace the kernel, which the trial can't do. Nothing was changed."
 
 	say "Installing $(echo "$plan" | grep -c 'Installing') packages"
 	# shellcheck disable=SC2086
 	apk add $wanted
-	# A group of its own, so that it can be removed again without touching anything else.
-	# shellcheck disable=SC2086
-	apk add --virtual .labbar-build $BUILD_PACKAGES
 }
 
 # Copies one file. Keeps a copy of a file that was there before and differs.
@@ -99,6 +116,7 @@ put() {	# from to
 configure_system() {
 	say "Copying the system settings"
 	(cd "$here/system" && find . -type f) | sed 's|^\./||' | while read -r f; do put "$here/system/$f" "/$f"; done
+	/etc/apk/commit_hooks.d/50-video-formats
 
 	# Where the login screen remembers your name
 	mkdir -p /var/cache/tuigreet
@@ -107,6 +125,7 @@ configure_system() {
 	for g in video audio input netdev rtkit; do
 		! grep -q "^$g:" /etc/group || addgroup "$user" "$g" >/dev/null 2>&1 || true
 	done
+	sed -i "s|^\($user:.*:\)/bin/a\{0,1\}sh\$|\1/bin/bash|" /etc/passwd
 
 	say "Turning on the services"
 	for s in $SERVICES; do
@@ -122,9 +141,21 @@ cmd_system() {
 	install_packages
 	configure_system
 	as_user dotfiles
+	if [ "${1:-}" = update ]; then
+		say "Everything is up to date. Restart to use all of it: doas reboot"
+		say_skipped
+		return
+	fi
+	say "Installing the tools to build labbar"
+	# A group of its own, so that it can be removed again without touching anything else.
+	# shellcheck disable=SC2086
+	apk add --virtual .labbar-build $BUILD_PACKAGES
 	as_user labbar || die "labbar could not be built. Everything else is ready, so just run this again."
 	say "Removing the tools that were only needed to build labbar"
 	apk del -q .labbar-build
+	say "Installing the manual pages"
+	apk add $MANUALS
+	! in_trial || return 0
 
 	cat <<-END
 
@@ -142,6 +173,13 @@ cmd_system() {
 	If the login screen does not appear, hold fn and press Ctrl+Option+F2, log in, and run:
 	  doas rc-update del greetd default && doas reboot
 	END
+	say_skipped
+}
+
+say_skipped() {
+	[ -n "$skipped" ] || return 0
+	echo
+	echo "Still missing:$skipped. To try these again in a day or two, run: ./install.sh update"
 }
 
 # --- as the user --------------------------------------------------------------------------------
@@ -152,7 +190,7 @@ cmd_dotfiles() {
 	(cd "$here/config" && find . -type f) | sed 's|^\./||' | while read -r f; do
 		case "$f" in
 		# The desktop changes these itself, so your choices win.
-		glib-2.0/settings/keyfile | gtk-3.0/settings.ini) [ ! -e "$config/$f" ] || continue ;;
+		glib-2.0/settings/keyfile | gtk-3.0/settings.ini | libfm/* | pcmanfm/* | mimeapps.list) [ ! -e "$config/$f" ] || continue ;;
 		esac
 		put "$here/config/$f" "$config/$f"
 	done
@@ -160,6 +198,31 @@ cmd_dotfiles() {
 	[ ! -d "$HOME/.librewolf" ] ||
 		put "$here/config/librewolf/librewolf/librewolf.overrides.cfg" "$HOME/.librewolf/librewolf.overrides.cfg"
 	mkdir -p "$HOME/Pictures/Screenshots"
+	color_folders
+	copy_pipeline_data
+}
+
+# Pipeline keeps its subscriptions in one file. A home folder from Fedora has it in the Flatpak's folder.
+copy_pipeline_data() {
+	from=$HOME/.var/app/de.schmidhuberj.tubefeeder/data/tubefeeder
+	to=$HOME/.local/share/tubefeeder
+	[ -e "$from/data.sqlite" ] && [ ! -e "$to/data.sqlite" ] || return 0
+	mkdir -p "$to"
+	cp -r "$from/." "$to/"
+	echo "    copied your Pipeline subscriptions from the Flatpak"
+}
+
+# Apps look for icons in your home folder first, so these copies replace the standard blue folders.
+color_folders() {
+	icons=$HOME/.local/share/icons
+	mkdir -p "$icons/Adwaita/scalable/places" "$icons/hicolor/scalable/apps" "$icons/hicolor/scalable/actions"
+	for f in "$ICONS"/scalable/places/*.svg; do
+		sed 's/#438de6/#e0604e/g; s/#62a0ea/#ff7f6b/g; s/#a4caee/#ffb3a6/g; s/#afd4ff/#ffc9c0/g; s/#c0d5ea/#ffd6cf/g' \
+			"$f" > "$icons/Adwaita/scalable/places/${f##*/}"
+	done
+	cp "$icons/Adwaita/scalable/places/folder.svg" "$icons/hicolor/scalable/apps/system-file-manager.svg"
+	# The file manager's button for a new tab has no icon of its own in the standard set.
+	sed 's/#2e3436/#9a9996/g' "$ICONS/symbolic/actions/tab-new-symbolic.svg" > "$icons/hicolor/scalable/actions/tab-new.svg"
 }
 
 cmd_labbar() {
@@ -181,13 +244,13 @@ Then run this again. Afterwards, doas apk del .labbar-build removes it."
 }
 
 case "${1:-}" in
-"")
+"" | update)
 	[ "$(id -u)" != 0 ] || die "run this as your own user, without doas."
-	exec doas "$here/install.sh" system ;;
-system) cmd_system ;;
+	exec doas "$here/install.sh" system "$@" ;;
+system) cmd_system "${2:-}" ;;
 dotfiles | labbar)
 	[ "$(id -u)" != 0 ] || die "run this as your own user, without doas."
 	"cmd_$1" ;;
-check) exec "$here/check.sh" ;;
-*) sed -n '4,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
+check) shift; exec "$here/check.sh" "$@" ;;
+*) sed -n '4,9s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

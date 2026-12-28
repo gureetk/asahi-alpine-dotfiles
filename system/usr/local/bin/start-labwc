@@ -3,7 +3,7 @@
 
 # Lets video players use the M1's video chip. The driver is called v4l2_request now, and newer
 # versions of it are called asahi.
-for driver in asahi v4l2_request; do
+for driver in v4l2_request asahi; do
 	[ ! -e "/usr/lib/dri/${driver}_drv_video.so" ] || export LIBVA_DRIVER_NAME=$driver
 done
 

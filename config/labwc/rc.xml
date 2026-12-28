@@ -84,6 +84,7 @@
     <keybind key="W-d"><action name="Execute" command="fuzzel" /></keybind>
     <!-- Terminal -->
     <keybind key="W-Return"><action name="Execute" command="foot" /></keybind>
+    <keybind key="W-e"><action name="Execute" command="pcmanfm" /></keybind>
     <!-- Close the window (Option+F4 works too) -->
     <keybind key="W-S-q"><action name="Close" /></keybind>
     <keybind key="A-F4"><action name="Close" /></keybind>

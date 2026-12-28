@@ -11,3 +11,8 @@ echo Y > $zswap/enabled
 echo 1000 > /sys/kernel/mm/lru_gen/min_ttl_ms		# protects the last second of active memory
 echo madvise > /sys/kernel/mm/transparent_hugepage/enabled
 sysctl -q -w vm.swappiness=100 vm.page-cluster=0
+
+# Linux would keep 352 MB free all the time, because huge pages are 32 MB on a Mac. 64 MB is still six
+# times what it keeps on this much memory without huge pages. If the log ever shows "page allocation
+# failure", remove this line and restart, which brings the 352 MB back.
+sysctl -q -w vm.min_free_kbytes=65536

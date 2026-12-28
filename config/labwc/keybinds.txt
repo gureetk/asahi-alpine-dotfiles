@@ -3,6 +3,7 @@ Ctrl = Control key (desktop shortcuts)    Cmd = Command (works as Ctrl in apps)
 Ctrl + ?                     This list (Ctrl + Shift + /). Type to search
 Ctrl + D  or  Ctrl + Space   App launcher
 Ctrl + Enter                 Terminal
+Ctrl + E                     Files
 Ctrl + Shift + Q             Close window (Option + F4 works too)
 Ctrl + Shift + E             Power menu: lock, suspend, log out, reboot, off
 Ctrl + Cmd + Q               Lock screen (same as macOS)

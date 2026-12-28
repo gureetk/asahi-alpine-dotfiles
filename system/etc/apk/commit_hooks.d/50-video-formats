@@ -1,0 +1,23 @@
+#!/bin/sh
+# Turns on H.264 and HEVC on the M1's video chip. Alpine's package avd-fw leaves them out because of
+# their patents, but the firmware has them: one byte lists the formats that it offers to Linux.
+#
+# apk runs this after every change, so that an updated firmware is changed too. The package's own
+# file stays as it is. Linux prefers the copy in "updates", from the next start on.
+#
+# To go back: doas rm /etc/apk/commit_hooks.d/50-video-formats /lib/firmware/updates/apple/avd-fw-v2-t0.bin
+
+[ "${1:-post-commit}" = post-commit ] || exit 0
+
+from=/lib/firmware/apple/avd-fw-v2-t0.bin
+to=/lib/firmware/updates/apple/avd-fw-v2-t0.bin
+
+# The header starts with "AVDc", then comes the byte: 1 is HEVC, 2 H.264, 4 VP9 and 8 AV1.
+if [ "$(od -An -tx1 -j 1024 -N 5 "$from" 2>/dev/null)" = " 41 56 44 63 0c" ]; then
+	mkdir -p "${to%/*}"
+	cp "$from" "$to.new"
+	printf '\017' | dd of="$to.new" bs=1 seek=1028 conv=notrunc 2>/dev/null
+	mv "$to.new" "$to"
+else
+	rm -f "$to"	# removed, or a version that this doesn't know
+fi
