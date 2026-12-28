@@ -78,6 +78,13 @@ apk del -q tree
 as_tester 'ffmpeg -v error -f lavfi -i testsrc2=duration=1 -c:v libx264 /tmp/clip.mp4'
 as_tester 'mpv --vo=null --ao=null /tmp/clip.mp4' | tee /tmp/mpv.log | grep 'H264 video: playing on the processor' ||
 	{ cat /tmp/mpv.log; fail "mpv doesn't say that it plays on the processor."; }
+positions=/home/tester/.local/state/mpv/watch_later
+as_tester 'ffmpeg -v error -f lavfi -i testsrc2=duration=60:size=160x90:rate=10 -c:v libx264 /tmp/long.mp4'
+as_tester 'timeout -s KILL 15 mpv --vo=null --ao=null --start=20 /tmp/long.mp4' > /dev/null || true
+as_tester 'timeout -s KILL 5 mpv --vo=null --ao=null /tmp/long.mp4' > /dev/null || true
+grep -rE '^start=(2[5-9]|3)' $positions || fail "mpv forgets the position when it is stopped suddenly."
+as_tester 'mpv --vo=null --ao=null --start=58 /tmp/long.mp4' > /dev/null
+! grep -r '^start=' $positions || fail "mpv doesn't start again from the beginning after the end."
 ffmpeg -v quiet -devices | grep pulse || fail "check.sh can't record with ffmpeg."
 as_tester './install.sh update'
 [ -x /home/tester/.local/bin/labbar ] || fail "the update removed labbar."
