@@ -1,6 +1,6 @@
 -- Remembers where you are in a video while it plays. mpv by itself forgets the position when it opens
--- a video and only writes it again when you close the window, so it got lost if the Mac shut down, if
--- the stream broke off after sleeping, or if you closed the window while a video was still loading.
+-- a video and only writes it again when you close the window, so it got lost if the Mac shut down or if
+-- the stream broke off, for example after sleeping.
 
 local path, position, length
 
